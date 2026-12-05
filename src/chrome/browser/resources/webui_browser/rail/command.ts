@@ -1,5 +1,5 @@
 import '/strings.m.js';
-import '../webui_browser_searchbox.js';
+import './command_searchbox.js';
 
 import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
@@ -9,10 +9,10 @@ import type {Container, Tab} from '/tab_strip_api/tab_strip_api_data_model.mojom
 
 import type {CommandContext} from '../rail_command.mojom-webui.js';
 import {browserProxyFactory} from '../rail_command.mojom-webui.js';
-import type {WebuiBrowserSearchboxElement} from '../webui_browser_searchbox.js';
 
 import {getCss} from './command.css.js';
 import {getHtml} from './command.html.js';
+import type {RailCommandSearchboxElement} from './command_searchbox.js';
 import type {CommandBarRow} from './command_registry.js';
 import {matchCommands} from './command_registry.js';
 import type {TabMenuTarget} from './tab_menu.js';
@@ -22,7 +22,7 @@ const COMMAND_LIMIT = 6;
 
 export interface RailCommandElement {
   $: {
-    address: WebuiBrowserSearchboxElement,
+    address: RailCommandSearchboxElement,
   };
 }
 

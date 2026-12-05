@@ -23,7 +23,7 @@
   user-select: none;
 }
 
-webui-browser-searchbox {
+rail-command-searchbox {
   --color-searchbox-background: transparent;
   --color-searchbox-dropdown-divider: var(--rail-border);
   --color-searchbox-foreground: var(--rail-text);
@@ -69,7 +69,7 @@ webui-browser-searchbox {
   width: 100%;
 }
 
-webui-browser-searchbox::part(searchbox-dropdown) {
+rail-command-searchbox::part(searchbox-dropdown) {
   --cr-searchbox-icon-container-size: 24px;
 }
 

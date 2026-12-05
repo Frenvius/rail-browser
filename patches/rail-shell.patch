@@ -5255,7 +5255,7 @@ diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/re
  
    ts_files = [
      "app.html.ts",
-@@ -27,6 +38,67 @@ build_webui("build") {
+@@ -27,6 +38,68 @@ build_webui("build") {
      "extension.ts",
      "extensions_bar.ts",
      "icons.html.ts",
@@ -5264,6 +5264,7 @@ diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/re
 +    "rail/command.html.ts",
 +    "rail/command.ts",
 +    "rail/command_registry.ts",
++    "rail/command_searchbox.ts",
 +    "rail/docked_devtools.ts",
 +    "rail/favorites.ts",
 +    "rail/folder_icon.ts",
@@ -5323,7 +5324,7 @@ diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/re
      "side_panel.html.ts",
      "side_panel.ts",
      "tab_strip/events.ts",
-@@ -54,6 +126,22 @@ build_webui("build") {
+@@ -54,6 +127,22 @@ build_webui("build") {
      "content_region.css",
      "extension.css",
      "extensions_bar.css",
@@ -5346,7 +5347,7 @@ diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/re
      "side_panel.css",
      "tab_strip/tab.css",
      "tab_strip/tab_group.css",
-@@ -67,7 +155,15 @@ build_webui("build") {
+@@ -67,7 +156,15 @@ build_webui("build") {
      # reference import issue.
      "$root_gen_dir/components/tabs/public/mojom/tabs.mojom-webui.ts",
      "$root_gen_dir/chrome/browser/ui/webui_browser/bookmark_bar.mojom-webui.ts",
@@ -5362,7 +5363,7 @@ diff --git a/chrome/browser/resources/webui_browser/BUILD.gn b/chrome/browser/re
      "$root_gen_dir/components/browser_apis/bookmarks/bookmarks_api.mojom-webui.ts",
      "$root_gen_dir/components/browser_apis/tab_strip/node_id_converter.ts",
      "$root_gen_dir/components/browser_apis/tab_strip/tab_strip_api_types.mojom-converters.ts",
-@@ -77,6 +173,7 @@ build_webui("build") {
+@@ -77,6 +174,7 @@ build_webui("build") {
    ]
  
    mojo_files_deps = [

@@ -4,7 +4,7 @@ import type {RailCommandElement} from './command.js';
 
 export function getHtml(this: RailCommandElement) {
   return html`
-<webui-browser-searchbox id="address"
+<rail-command-searchbox id="address"
     @input="${this.onInput_}"
     @searchbox-match-opened="${this.onSearchboxMatchOpened_}">
   <div slot="tabMatches" id="rows" ?hidden="${!this.rows_.length}"
@@ -21,5 +21,5 @@ export function getHtml(this: RailCommandElement) {
       </button>
     `)}
   </div>
-</webui-browser-searchbox>`;
+</rail-command-searchbox>`;
 }
