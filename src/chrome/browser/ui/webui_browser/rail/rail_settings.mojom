@@ -46,6 +46,23 @@ enum UpdateStatus {
   kFailed,
 };
 
+struct FilterList {
+  string id;
+  string name;
+  string source;
+  bool regional;
+  bool enabled;
+};
+
+struct ContentBlockerState {
+  bool enabled;
+  array<FilterList> lists;
+  array<string> allowed_sites;
+  bool updating;
+  bool update_failed;
+  double? last_updated_ms;
+};
+
 interface PageHandler {
   ListProfiles() => (array<SettingsProfile> profiles);
 
@@ -126,6 +143,16 @@ interface PageHandler {
 
   SetTabArchiveHours(string id, int32 hours);
 
+  GetContentBlocker() => (ContentBlockerState? state);
+
+  SetContentBlockerEnabled(bool enabled);
+
+  SetFilterListEnabled(string id, bool enabled);
+
+  UpdateFilterLists();
+
+  SetContentBlockerAllowedSites(array<string> sites);
+
   GetSiteRoutes() => (array<SiteRoute> routes);
 
   AddSiteRoute(string site, string space_id) => (array<SiteRoute>? routes);
@@ -171,6 +198,8 @@ interface Page {
   OnProfilesChanged();
 
   OnUpdateStatusChanged(UpdateStatus status, string? version);
+
+  OnContentBlockerChanged(ContentBlockerState state);
 
   OnShowSection(string section);
 };

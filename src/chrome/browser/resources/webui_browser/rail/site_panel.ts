@@ -1,6 +1,6 @@
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 
-import type {Extension, Permission, SiteState} from '../rail_site_panel.mojom-webui.js';
+import type {ContentBlocking, Extension, Permission, SiteState} from '../rail_site_panel.mojom-webui.js';
 import {browserProxyFactory} from '../rail_site_panel.mojom-webui.js';
 
 import {getCss} from './site_panel.css.js';
@@ -35,8 +35,9 @@ export class RailSitePanelElement extends CrLitElement {
 
   override connectedCallback() {
     super.connectedCallback();
-    browserProxyFactory.getInstance().callbackRouter.show.addListener(
-        this.onShow_.bind(this));
+    const router = browserProxyFactory.getInstance().callbackRouter;
+    router.show.addListener(this.onShow_.bind(this));
+    router.showBlockedCount.addListener(this.onShowBlockedCount_.bind(this));
     this.addEventListener('keydown', e => this.onKeydown_(e), true);
   }
 
@@ -47,6 +48,16 @@ export class RailSitePanelElement extends CrLitElement {
     await this.updateComplete;
     browserProxyFactory.getInstance().handler.ready(
         Math.ceil(document.body.getBoundingClientRect().height));
+  }
+
+  private onShowBlockedCount_(blocked: number) {
+    const contentBlocking = this.contentBlocking_();
+    if (this.state_ && contentBlocking) {
+      this.state_ = {
+        ...this.state_,
+        contentBlocking: {...contentBlocking, blocked},
+      };
+    }
   }
 
   private onKeydown_(e: KeyboardEvent) {
@@ -62,6 +73,35 @@ export class RailSitePanelElement extends CrLitElement {
 
   protected permissions_(): Permission[] {
     return this.state_?.permissions ?? [];
+  }
+
+  protected contentBlocking_(): ContentBlocking|null {
+    return this.state_?.contentBlocking ?? null;
+  }
+
+  protected contentBlockingOn_(): boolean {
+    return this.contentBlocking_()?.on ?? false;
+  }
+
+  protected contentBlockingLabel_(): string {
+    const contentBlocking = this.contentBlocking_();
+    if (!contentBlocking) {
+      return '';
+    }
+    const {on, handledByExtension, blocked} = contentBlocking;
+    if (handledByExtension) {
+      return 'uBlock Origin is active in this space';
+    }
+    if (!on) {
+      return 'Off on this site';
+    }
+    return blocked ? `${blocked.toLocaleString()} blocked on this page` :
+                     'Nothing blocked on this page';
+  }
+
+  protected onContentBlockingClick_() {
+    browserProxyFactory.getInstance().handler.setContentBlocking(
+        !this.contentBlockingOn_());
   }
 
   protected canShare_(): boolean {

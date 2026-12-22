@@ -19,12 +19,19 @@ struct Permission {
   bool toggleable;
 };
 
+struct ContentBlocking {
+  bool on;
+  bool handled_by_extension;
+  int32 blocked;
+};
+
 struct SiteState {
   string host;
   string space_color;
   string security;
   string security_summary;
   bool can_share;
+  ContentBlocking? content_blocking;
   array<Extension> extensions;
   array<Permission> permissions;
 };
@@ -47,9 +54,13 @@ interface PageHandler {
 
   TogglePermission(int32 index);
 
+  SetContentBlocking(bool on);
+
   Close();
 };
 
 interface Page {
   Show(SiteState state);
+
+  ShowBlockedCount(int32 blocked);
 };

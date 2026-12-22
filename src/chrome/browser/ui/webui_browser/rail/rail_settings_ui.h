@@ -102,6 +102,12 @@ class RailSettingsUI : public TopChromeWebUIController,
   void SetTabSleepExceptions(
       const std::vector<std::string>& exceptions) override;
   void SetTabArchiveHours(const std::string& id, int32_t hours) override;
+  void GetContentBlocker(GetContentBlockerCallback callback) override;
+  void SetContentBlockerEnabled(bool enabled) override;
+  void SetFilterListEnabled(const std::string& id, bool enabled) override;
+  void UpdateFilterLists() override;
+  void SetContentBlockerAllowedSites(
+      const std::vector<std::string>& sites) override;
   void GetSiteRoutes(GetSiteRoutesCallback callback) override;
   void AddSiteRoute(const std::string& site,
                     const std::string& space_id,
@@ -134,6 +140,7 @@ class RailSettingsUI : public TopChromeWebUIController,
   void Close() override;
 
   void OnUpdateStatusChanged();
+  void OnContentBlockerChanged();
 
   void OnProfileCreated(CreateProfileCallback callback,
                         std::optional<ProfileEntry> entry);
@@ -157,6 +164,7 @@ class RailSettingsUI : public TopChromeWebUIController,
   std::vector<base::CallbackListSubscription> search_engine_subscriptions_;
   base::CancelableTaskTracker favicon_tracker_;
   base::CallbackListSubscription update_subscription_;
+  base::CallbackListSubscription content_blocker_subscription_;
   std::string pending_section_;
   TabOrganizer route_planner_;
 

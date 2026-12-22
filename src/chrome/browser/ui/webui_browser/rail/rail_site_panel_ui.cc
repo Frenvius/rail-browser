@@ -9,6 +9,9 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/bind_post_task.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/rail_content_blocker/content_blocker.h"
+#include "chrome/browser/rail_content_blocker/content_blocker_proxy.h"
+#include "chrome/browser/rail_content_blocker/page_block_counter.h"
 #include "chrome/browser/ui/browser.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/chrome_pages.h"
@@ -32,6 +35,7 @@
 #include "components/content_settings/core/browser/website_settings_registry.h"
 #include "components/page_info/page_info.h"
 #include "components/viz/common/frame_sinks/copy_output_result.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
@@ -68,6 +72,7 @@ namespace rail {
 namespace {
 
 constexpr int kExtensionIconSize = 20;
+constexpr base::TimeDelta kBlockedCountInterval = base::Milliseconds(300);
 
 WebUIBrowserWindow* WindowFor(content::WebUI* web_ui) {
   BrowserWindowInterface* browser =
@@ -208,6 +213,13 @@ void RailSitePanelUI::Open(const gfx::Point& anchor,
     Push();
     return;
   }
+  if (ContentBlocker::IsAvailable()) {
+    blocked_count_subscription_ =
+        PageBlockCounter::GetOrCreateForWebContents(contents)
+            ->AddChangeCallback(
+                base::BindRepeating(&RailSitePanelUI::ScheduleBlockedCount,
+                                    weak_factory_.GetWeakPtr()));
+  }
   ui_delegate_ = std::make_unique<ChromePageInfoUiDelegate>(contents, url);
   page_info_ = std::make_unique<PageInfo>(
       std::make_unique<ChromePageInfoDelegate>(contents), contents, url);
@@ -217,6 +229,8 @@ void RailSitePanelUI::Open(const gfx::Point& anchor,
 
 void RailSitePanelUI::Closed() {
   open_ = false;
+  blocked_count_subscription_ = {};
+  blocked_count_timer_.Stop();
   if (page_info_) {
     page_info_->OnUIClosing(nullptr);
   }
@@ -276,6 +290,8 @@ rail_site_panel::mojom::SiteStatePtr RailSitePanelUI::BuildState() {
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC)
   state->can_share = url.SchemeIsHTTPOrHTTPS();
 #endif
+
+  state->content_blocking = BuildContentBlocking();
 
   if (WebUIToolbarExtensionsContainer* container = Extensions()) {
     ToolbarActionsModel* model = ToolbarActionsModel::Get(
@@ -338,6 +354,39 @@ rail_site_panel::mojom::SiteStatePtr RailSitePanelUI::BuildState() {
     state->permissions.push_back(std::move(permission));
   }
   return state;
+}
+
+rail_site_panel::mojom::ContentBlockingPtr
+RailSitePanelUI::BuildContentBlocking() {
+  content::WebContents* contents = Target();
+  const GURL url = contents->GetLastCommittedURL();
+  ContentBlocker& blocker = ContentBlocker::Get();
+  if (!blocker.enabled() || !url.SchemeIsHTTPOrHTTPS()) {
+    return nullptr;
+  }
+  auto state = rail_site_panel::mojom::ContentBlocking::New();
+  state->handled_by_extension = HasUblockOrigin(
+      Profile::FromBrowserContext(contents->GetBrowserContext()));
+  state->on = state->handled_by_extension ||
+              !blocker.IsSiteAllowed(url.GetHost());
+  state->blocked =
+      PageBlockCounter::GetOrCreateForWebContents(contents)->count();
+  return state;
+}
+
+void RailSitePanelUI::ScheduleBlockedCount() {
+  if (!blocked_count_timer_.IsRunning()) {
+    blocked_count_timer_.Start(FROM_HERE, kBlockedCountInterval, this,
+                               &RailSitePanelUI::PushBlockedCount);
+  }
+}
+
+void RailSitePanelUI::PushBlockedCount() {
+  content::WebContents* contents = Target();
+  if (contents && page_) {
+    page_->ShowBlockedCount(
+        PageBlockCounter::GetOrCreateForWebContents(contents)->count());
+  }
 }
 
 void RailSitePanelUI::Ready(int32_t height) {
@@ -499,6 +548,24 @@ void RailSitePanelUI::TogglePermission(int32_t index) {
   page_info_->OnSitePermissionChanged(permission.type, permission.setting,
                                       permission.requesting_origin,
                                       permission.is_one_time);
+}
+
+void RailSitePanelUI::SetContentBlocking(bool on) {
+  content::WebContents* contents = Target();
+  if (!contents || !contents->GetLastCommittedURL().SchemeIsHTTPOrHTTPS()) {
+    return;
+  }
+  const std::string host = contents->GetLastCommittedURL().GetHost();
+  if (on) {
+    ContentBlocker::Get().DisallowSite(host);
+  } else {
+    ContentBlocker::Get().AllowSite(
+        host, !contents->GetBrowserContext()->IsOffTheRecord());
+  }
+  contents->GetController().Reload(on ? content::ReloadType::BYPASSING_CACHE
+                                      : content::ReloadType::NORMAL,
+                                   false);
+  Push();
 }
 
 void RailSitePanelUI::Close() {

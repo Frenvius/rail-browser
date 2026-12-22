@@ -1,0 +1,20 @@
+module rail.mojom;
+
+struct PageRules {
+  string style_sheet;
+  array<string> procedural_selectors;
+  array<string> actions;
+  string script;
+  bool uses_generic_rules;
+};
+
+interface PageFilterHost {
+  FindHiddenElements(array<string> classes, array<string> ids)
+      => (string style_sheet);
+};
+
+interface PageFilter {
+  PrepareRules(PageRules rules, pending_remote<PageFilterHost> host);
+
+  ApplyRules(PageRules rules, pending_remote<PageFilterHost> host);
+};

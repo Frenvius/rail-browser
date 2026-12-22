@@ -13,7 +13,7 @@ export function getHtml(this: RailSettingsElement) {
 </div>
 </if>
 <div id="segments" role="tablist">
-  ${this.sections_.map(section => html`
+  ${this.visibleSections_().map(section => html`
     <button class="segment" role="tab" data-section="${section.id}"
         aria-selected="${section.id === this.section_}"
         @click="${this.onSectionClick_}">${section.label}</button>
@@ -325,6 +325,109 @@ ${this.section_ === 'tabs' ? html`
     `)}
   </div>
 ` : nothing}
+${this.section_ === 'blocker' && this.contentBlocker_ ? html`
+  <div class="group">
+    <div class="item">
+      <div class="rowtext">
+        <span class="cardtitle">Block ads and trackers</span>
+        <span class="cardhint">
+          Applies to every space. A space with uBlock Origin turned on uses
+          uBlock Origin instead
+        </span>
+      </div>
+      <cr-toggle aria-label="Block ads and trackers"
+        ?checked="${this.contentBlocker_.enabled}"
+        @change="${this.onContentBlockerChange_}"></cr-toggle>
+    </div>
+  </div>
+  ${this.contentBlocker_.enabled ? html`
+    <h2 class="section">Filter Lists</h2>
+    <div class="group">
+      ${this.generalLists_().map(list => html`
+        <div class="item">
+          <div class="rowtext">
+            <span class="cardtitle">${list.name}</span>
+            <span class="cardhint">${list.source}</span>
+          </div>
+          <cr-toggle aria-label="${list.name}" data-list="${list.id}"
+            ?checked="${list.enabled}"
+            @change="${this.onFilterListChange_}"></cr-toggle>
+        </div>
+      `)}
+      <div class="item">
+        <div class="rowtext">
+          <span class="cardtitle">List updates</span>
+          <span class="cardhint" role="status">
+            ${this.filterListsMessage_(this.contentBlocker_)}
+          </span>
+        </div>
+        <button id="updatelists" class="sitebutton"
+            ?disabled="${this.contentBlocker_.updating}"
+            @click="${this.onUpdateFilterListsClick_}">
+          ${this.contentBlocker_.updating ? 'Updating...' : 'Update Now'}
+        </button>
+      </div>
+    </div>
+    <h2 class="section">Languages</h2>
+    <div class="group">
+      <div class="item">
+        <div class="rowtext">
+          <span class="cardtitle">Block regional ads</span>
+          <span class="cardhint">
+            Covers sites in each language. The languages of your browser are
+            on by default
+          </span>
+        </div>
+        <select id="regionallist" aria-label="Add a language"
+            @change="${this.onRegionalListChange_}">
+          <option value="">Add a language</option>
+          ${this.regionalLists_(false).map(list => html`
+            <option value="${list.id}">${list.name}</option>
+          `)}
+        </select>
+      </div>
+      ${this.regionalLists_(true).map(list => html`
+        <div class="item">
+          <div class="rowtext">
+            <span class="cardtitle">${list.name}</span>
+            <span class="cardhint">${list.source}</span>
+          </div>
+          <button class="sitebutton" data-list="${list.id}"
+              aria-label="Remove ${list.name}"
+              @click="${this.onRemoveRegionalListClick_}">Remove</button>
+        </div>
+      `)}
+    </div>
+    <h2 class="section">Allowed Sites</h2>
+    <div class="group">
+      <div class="item">
+        <div class="rowtext">
+          <span class="cardtitle">Never block on these sites</span>
+          <span class="cardhint">Covers the site and its subdomains</span>
+        </div>
+        <div class="control">
+          <input id="allowedsite" placeholder="example.com"
+              aria-label="Site to allow" spellcheck="false"
+              @keydown="${this.onAllowedSiteKeydown_}">
+          <button class="sitebutton" @click="${this.onAddAllowedSiteClick_}">
+            Add
+          </button>
+        </div>
+      </div>
+      ${this.contentBlocker_.allowedSites.map(site => html`
+        <div class="item">
+          <div class="site">
+            <img class="sitefavicon" alt="" src="${this.siteFavicon_(site)}">
+            <span class="cardtitle">${site}</span>
+          </div>
+          <button class="sitebutton" data-site="${site}"
+              aria-label="Remove ${site}"
+              @click="${this.onRemoveAllowedSiteClick_}">Remove</button>
+        </div>
+      `)}
+    </div>
+  ` : nothing}
+` : nothing}
 ${this.section_ === 'profiles' && this.openRow_ ? html`
   <div id="crumbs">
     <button id="back" title="Back" @click="${this.onBackClick_}">
@@ -609,6 +712,20 @@ ${this.section_ === 'about' ? html`
           Upstream:
           <a href="https://github.com/gorhill/uBlock"
               @click="${this.onLinkClick_}">github.com/gorhill/uBlock</a>.
+        </p>
+      </div>
+    </div>
+    <div class="item credit">
+      <div class="rowtext">
+        <span class="cardtitle">adblock-rust 0.13.11</span>
+        <span class="cardhint">
+          Brave Software &amp; contributors · Mozilla Public License 2.0
+        </span>
+        <p class="credittext">
+          Reads the filter lists of the built-in content blocker. Shipped
+          unmodified. Source:
+          <a href="https://github.com/brave/adblock-rust"
+              @click="${this.onLinkClick_}">github.com/brave/adblock-rust</a>.
         </p>
       </div>
     </div>

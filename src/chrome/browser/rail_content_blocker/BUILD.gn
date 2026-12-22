@@ -1,0 +1,101 @@
+import("//build/rust/rust_static_library.gni")
+import("//testing/test.gni")
+
+source_set("domain_resolver") {
+  sources = [
+    "domain_resolver.cc",
+    "domain_resolver.h",
+  ]
+  public_deps = [ "//build/rust:cxx_cppdeps" ]
+  deps = [
+    "//base",
+    "//net",
+  ]
+}
+
+rust_static_library("filter_engine_rust") {
+  crate_root = "filter_engine.rs"
+  sources = [ crate_root ]
+  inputs = [
+    "rules/prune_json.js",
+    "rules/rail.txt",
+    "rules/request_without_ads.js",
+  ]
+  cxx_bindings = [ crate_root ]
+  allow_unsafe = true
+  deps = [
+    ":domain_resolver",
+    "//third_party/rust/base64/v0_22:lib",
+    "//third_party/rust/cxx/v1:lib",
+    "//third_party/rust/rail:adblock",
+  ]
+}
+
+source_set("page_rules") {
+  sources = [
+    "page_rules.cc",
+    "page_rules.h",
+  ]
+}
+
+source_set("filter_engine") {
+  sources = [
+    "filter_engine.cc",
+    "filter_engine.h",
+  ]
+  public_deps = [
+    ":filter_engine_rust",
+    ":page_rules",
+    "//base",
+    "//url",
+  ]
+  deps = [ "//net" ]
+}
+
+source_set("rail_content_blocker") {
+  public = [
+    "content_blocker.h",
+    "content_blocker_proxy.h",
+    "page_block_counter.h",
+    "page_filter_injector.h",
+  ]
+  sources = [
+    "content_blocker.cc",
+    "content_blocker_proxy.cc",
+    "page_block_counter.cc",
+    "page_filter_injector.cc",
+  ]
+  public_deps = [
+    ":page_rules",
+    "//base",
+    "//content/public/browser",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
+  ]
+  deps = [
+    ":filter_engine",
+    "//chrome/browser:browser_process",
+    "//chrome/browser/profiles:profile",
+    "//chrome/common:constants",
+    "//chrome/common/rail:page_filter",
+    "//components/language/core/browser",
+    "//components/prefs",
+    "//extensions/browser",
+    "//extensions/common",
+    "//net",
+    "//third_party/blink/public/common",
+    "//third_party/blink/public/mojom:mojom_platform",
+    "//url",
+  ]
+}
+
+test("rail_content_blocker_unittests") {
+  sources = [ "filter_engine_unittest.cc" ]
+  deps = [
+    ":filter_engine",
+    "//base/test:run_all_unittests",
+    "//base/test:test_support",
+    "//testing/gtest",
+    "//url",
+  ]
+}

@@ -6,8 +6,10 @@
 #include <string>
 #include <string_view>
 
+#include "base/callback_list.h"
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "base/timer/timer.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_web_ui_controller.h"
 #include "chrome/browser/ui/webui/top_chrome/top_chrome_webui_config.h"
@@ -95,6 +97,7 @@ class RailSitePanelUI : public TopChromeWebUIController,
   void ShowExtensionMenu(const std::string& id) override;
   void SetExtensionPinned(const std::string& id, bool pinned) override;
   void TogglePermission(int32_t index) override;
+  void SetContentBlocking(bool on) override;
   void Close() override;
 
   WebUIBrowserWindow* Window();
@@ -102,6 +105,9 @@ class RailSitePanelUI : public TopChromeWebUIController,
   content::WebContents* Target();
   void Push();
   rail_site_panel::mojom::SiteStatePtr BuildState();
+  rail_site_panel::mojom::ContentBlockingPtr BuildContentBlocking();
+  void ScheduleBlockedCount();
+  void PushBlockedCount();
   void CopyLink();
   void CaptureScreenshot();
   void OnScreenshot(const content::CopyFromSurfaceResult& result);
@@ -117,6 +123,8 @@ class RailSitePanelUI : public TopChromeWebUIController,
   PermissionInfoList permissions_;
   std::string security_;
   std::string security_summary_;
+  base::CallbackListSubscription blocked_count_subscription_;
+  base::OneShotTimer blocked_count_timer_;
   bool open_ = false;
   base::RepeatingCallback<void(int)> ready_callback_;
 

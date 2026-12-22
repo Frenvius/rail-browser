@@ -1,0 +1,2 @@
+youtube.com##+js(prune-json, playerAds adPlacements adSlots adBreakHeartbeatParams playerResponse.playerAds playerResponse.adPlacements playerResponse.adSlots *.playerResponse.playerAds *.playerResponse.adPlacements *.playerResponse.adSlots)
+youtube.com##+js(request-without-ads, oAEBogYBLg)

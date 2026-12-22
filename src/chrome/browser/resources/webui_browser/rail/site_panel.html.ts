@@ -22,6 +22,21 @@ export function getHtml(this: RailSitePanelElement) {
     <span class="icon" data-icon="mini"></span>
   </button>
 </div>
+<div class="section" ?hidden="${!this.contentBlocking_()}">
+  <button id="contentblocking" class="permission" role="switch"
+    aria-checked="${this.contentBlockingOn_()}"
+    ?on="${this.contentBlockingOn_()}"
+    ?disabled="${this.contentBlocking_()?.handledByExtension ?? false}"
+    @click="${this.onContentBlockingClick_}">
+    <span class="badge">
+      <span class="icon" data-icon="content-blocker"></span>
+    </span>
+    <span class="text">
+      <span class="label">Ad blocker</span>
+      <span class="state">${this.contentBlockingLabel_()}</span>
+    </span>
+  </button>
+</div>
 <div class="section">
   <div class="heading">Extensions</div>
   <div id="extensions">

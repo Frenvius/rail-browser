@@ -5155,10 +5155,11 @@ diff --git a/chrome/browser/extensions/open_tab_helper.cc b/chrome/browser/exten
 diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
 --- a/chrome/browser/prefs/browser_prefs.cc
 +++ b/chrome/browser/prefs/browser_prefs.cc
-@@ -95,6 +95,12 @@
+@@ -95,6 +95,13 @@
  #include "chrome/browser/ui/safety_hub/safety_hub_prefs.h"
  #include "chrome/browser/ui/tabs/organizer/organizer_prefs.h"
  #include "chrome/browser/ui/tabs/tab_strip_prefs.h"
++#include "chrome/browser/rail_content_blocker/content_blocker.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_browser_automation.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_sidebar_state.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_push_background.h"
@@ -5168,17 +5169,18 @@ diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browse
  #include "chrome/browser/ui/toolbar/chrome_labs/chrome_labs_prefs.h"
  #include "chrome/browser/ui/toolbar/chrome_location_bar_model_delegate.h"
  #include "chrome/browser/ui/toolbar/toolbar_pref_names.h"
-@@ -1766,6 +1772,9 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
+@@ -1766,6 +1773,10 @@ void RegisterLocalState(PrefRegistrySimple* registry) {
    ProfileAttributesStorage::RegisterPrefs(registry);
    ProfileNetworkContextService::RegisterLocalStatePrefs(registry);
    profiles::RegisterPrefs(registry);
 +  rail::RegisterBrowserAutomationLocalStatePrefs(registry);
++  rail::RegisterContentBlockerLocalStatePrefs(registry);
 +  rail::RegisterPushBackgroundLocalStatePrefs(registry);
 +  rail::RegisterUpdaterLocalStatePrefs(registry);
    feature_engagement::RegisterLocalStatePrefs(registry);
  #if BUILDFLAG(IS_ANDROID)
    PushMessagingServiceImpl::RegisterPrefs(registry);
-@@ -2061,6 +2070,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+@@ -2061,6 +2072,9 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
    ChromeLocationBarModelDelegate::RegisterProfilePrefs(registry);
    content_settings::CookieSettings::RegisterProfilePrefs(registry);
    ChromeVersionService::RegisterProfilePrefs(registry);
@@ -11729,7 +11731,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
    }
  
    deps = [
-@@ -91,8 +230,16 @@ source_set("impl") {
+@@ -91,8 +230,17 @@ source_set("impl") {
      "//chrome/browser/bookmarks",
      "//chrome/browser/contextual_search",
      "//chrome/browser/devtools",
@@ -11740,13 +11742,14 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
 +    "//chrome/browser/gcm",
      "//chrome/browser/profiles",
 +    "//chrome/browser/profiles/keep_alive:keep_alive",
++    "//chrome/browser/rail_content_blocker",
 +    "//chrome/browser/resource_coordinator",
 +    "//chrome/browser/status_icons",
 +    "//chrome/browser/resource_coordinator:utils",
      "//chrome/browser/resources/webui_browser:resources",
      "//chrome/browser/resources/webui_toolbar_shared:resources",
      "//chrome/browser/themes",
-@@ -111,6 +258,7 @@ source_set("impl") {
+@@ -111,6 +259,7 @@ source_set("impl") {
      "//chrome/browser/ui/find_bar",
      "//chrome/browser/ui/fullscreen",
      "//chrome/browser/ui/location_bar",
@@ -11754,7 +11757,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
      "//chrome/browser/ui/side_panel",
      "//chrome/browser/ui/side_panel:side_panel_views_dependent",
      "//chrome/browser/ui/tabs:tabs_public",
-@@ -130,8 +278,12 @@ source_set("impl") {
+@@ -130,8 +279,12 @@ source_set("impl") {
      "//chrome/browser/ui/views/zoom",
      "//chrome/browser/ui/web_applications",
      "//chrome/browser/ui/webui:favicon_source",
@@ -11767,7 +11770,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
      "//chrome/browser/ui/webui/webui_toolbar:impl",
      "//chrome/browser/ui/window_feature_controller",
      "//chrome/browser/ui/window_metadata",
-@@ -146,6 +298,43 @@ source_set("impl") {
+@@ -146,6 +299,43 @@ source_set("impl") {
      "//components/surface_embed/browser",
      "//components/surface_embed/common",
      "//content/public/browser",
@@ -11811,7 +11814,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
      "//services/network/public/mojom",
      "//ui/base",
      "//ui/content_accelerators",
-@@ -164,20 +353,44 @@ source_set("impl") {
+@@ -164,20 +354,44 @@ source_set("impl") {
        "//chrome/browser/apps/app_shim",
        "//chrome/browser/ui/cocoa",
        "//components/remote_cocoa/app_shim",
@@ -14303,31 +14306,60 @@ diff --git a/chrome/installer/mini_installer/chrome.release b/chrome/installer/m
 diff --git a/chrome/renderer/BUILD.gn b/chrome/renderer/BUILD.gn
 --- a/chrome/renderer/BUILD.gn
 +++ b/chrome/renderer/BUILD.gn
-@@ -98,6 +98,8 @@ static_library("renderer") {
+@@ -30,6 +30,7 @@ grit("resources") {
+     "//components/security_interstitials/core/common/resources/interstitial_common.css",
+     "//components/security_interstitials/core/common/resources/interstitial_core.css",
+     "//ui/webui/resources/images/extension.svg",
++    "rail/page_filter.js",
+     "resources/plugins/blocked_plugin.html",
+     "resources/plugins/disabled_plugin.html",
+     "resources/plugins/pdf_plugin.html",
+@@ -98,6 +99,10 @@ static_library("renderer") {
      "net/net_error_page_controller.h",
      "plugins/non_loadable_plugin_placeholder.cc",
      "plugins/non_loadable_plugin_placeholder.h",
++    "rail/page_filter_agent.cc",
++    "rail/page_filter_agent.h",
 +    "rail/rail_webstore_branding.cc",
 +    "rail/rail_webstore_branding.h",
      "plugins/pdf_plugin_placeholder.cc",
      "plugins/pdf_plugin_placeholder.h",
      "supervised_user/supervised_user_error_page_controller.cc",
+@@ -135,6 +140,7 @@ static_library("renderer") {
+     "//chrome/common",
+     "//chrome/common:mojo_bindings",
+     "//chrome/common/net",
++    "//chrome/common/rail:page_filter",
+     "//chrome/common/request_header_integrity:buildflags",
+     "//chrome/common/search:mojo_bindings",
+     "//chrome/renderer/actor",
 diff --git a/chrome/renderer/chrome_content_renderer_client.cc b/chrome/renderer/chrome_content_renderer_client.cc
 --- a/chrome/renderer/chrome_content_renderer_client.cc
 +++ b/chrome/renderer/chrome_content_renderer_client.cc
-@@ -56,6 +56,7 @@
+@@ -56,6 +56,8 @@
  #include "chrome/renderer/browser_exposed_renderer_interfaces.h"
  #include "chrome/renderer/chrome_content_settings_agent_delegate.h"
  #include "chrome/renderer/chrome_render_frame_observer.h"
++#include "chrome/renderer/rail/page_filter_agent.h"
 +#include "chrome/renderer/rail/rail_webstore_branding.h"
  #include "chrome/renderer/chrome_render_thread_observer.h"
  #include "chrome/renderer/controlled_frame/controlled_frame_extensions_renderer_api_provider.h"
  #include "chrome/renderer/google_accounts_private_api_extension.h"
-@@ -1488,6 +1489,7 @@ ChromeContentRendererClient::CreateSpeechRecognitionClient(
+@@ -750,6 +752,8 @@ void ChromeContentRendererClient::RenderFrameCreated(
+   blink::AssociatedInterfaceRegistry* associated_interfaces =
+       render_frame_observer->associated_interfaces();
+ 
++  new rail::PageFilterAgent(render_frame, associated_interfaces);
++
+   if (!render_frame->IsInFencedFrameTree() ||
+       base::FeatureList::IsEnabled(blink::features::kFencedFramesAPIChanges)) {
+     auto password_autofill_agent = std::make_unique<PasswordAutofillAgent>(
+@@ -1488,6 +1492,8 @@ ChromeContentRendererClient::CreateSpeechRecognitionClient(
  
  void ChromeContentRendererClient::RunScriptsAtDocumentStart(
      content::RenderFrame* render_frame) {
 +  rail::BrandWebstore(render_frame);
++  rail::PageFilterAgent::RunAtDocumentStart(render_frame);
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
    extensions::ExtensionsRendererClient::Get()->RunScriptsAtDocumentStart(
        render_frame);
@@ -16227,3 +16259,126 @@ diff --git a/chrome/browser/devtools/BUILD.gn b/chrome/browser/devtools/BUILD.gn
        "//chrome/browser/ui/webui_browser:headers",
        "//chrome/browser/user_education",
        "//chrome/browser/web_applications",
+diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
+--- a/chrome/browser/BUILD.gn
++++ b/chrome/browser/BUILD.gn
+@@ -1192,6 +1192,7 @@ source_set("core") {
+     "//chrome/browser/profiles:profiles_extra_parts",
+     "//chrome/browser/profiles:renderer_updater",
+     "//chrome/browser/pwc",
++    "//chrome/browser/rail_content_blocker",
+     "//chrome/browser/renderer_host",
+     "//chrome/browser/resource_coordinator",
+     "//chrome/browser/safe_browsing",
+diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
+--- a/chrome/browser/chrome_content_browser_client.cc
++++ b/chrome/browser/chrome_content_browser_client.cc
+@@ -173,6 +173,7 @@
+ #include "chrome/browser/profiles/renderer_updater.h"
+ #include "chrome/browser/profiles/renderer_updater_factory.h"
+ #include "chrome/browser/pwc/privileged_web_contents.h"
++#include "chrome/browser/rail_content_blocker/content_blocker_proxy.h"
+ #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
+ #include "chrome/browser/renderer_preferences_util.h"
+ #include "chrome/browser/safe_browsing/url_checker_delegate_impl.h"
+@@ -6950,6 +6951,9 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
+   }
+ #endif
+ 
++  rail::MaybeProxyForContentBlocker(browser_context, frame, type,
++                                    isolation_info, factory_builder);
++
+   // Install the HTTP Header Injection proxying factory.
+   enterprise_custom_headers::HttpHeaderInjectionProxyingURLLoaderFactory::
+       MaybeProxyRequest(browser_context, factory_builder);
+@@ -7102,6 +7106,9 @@ ChromeContentBrowserClient::
+ 
+ bool ChromeContentBrowserClient::WillInterceptWebSocket(
+     content::RenderFrameHost* frame) {
++  if (rail::ShouldFilterWebSockets(frame)) {
++    return true;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   if (!frame) {
+     return false;
+@@ -7149,11 +7156,18 @@ void ChromeContentBrowserClient::CreateWebSocket(
+   if (!frame) {
+     return;
+   }
++  if (rail::MaybeBlockWebSocket(frame, url, handshake_client)) {
++    return;
++  }
+   auto* web_request_api =
+       extensions::BrowserContextKeyedAPIFactory<extensions::WebRequestAPI>::Get(
+           frame->GetBrowserContext());
+ 
+-  DCHECK(web_request_api);
++  if (!web_request_api || !web_request_api->MayHaveProxiesForFrame(frame)) {
++    rail::ConnectWebSocket(std::move(factory), url, user_agent,
++                           std::move(handshake_client), std::move(options));
++    return;
++  }
+   web_request_api->ProxyWebSocket(
+       frame, std::move(factory), url, site_for_cookies, user_agent,
+       std::move(handshake_client), std::move(options.header_client));
+@@ -7168,6 +7182,11 @@ void ChromeContentBrowserClient::WillCreateWebTransport(
+     mojo::PendingRemote<network::mojom::WebTransportHandshakeClient>
+         handshake_client,
+     WillCreateWebTransportCallback callback) {
++  if (rail::MaybeBlockWebTransport(
++          content::RenderFrameHost::FromID(process_id, frame_routing_id), url,
++          handshake_client, callback)) {
++    return;
++  }
+ #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   DCHECK_CURRENTLY_ON(BrowserThread::UI);
+   // TODO(crbug.com/40195467): Add a unit test which calls
+diff --git a/chrome/renderer/resources/renderer_resources.grd b/chrome/renderer/resources/renderer_resources.grd
+--- a/chrome/renderer/resources/renderer_resources.grd
++++ b/chrome/renderer/resources/renderer_resources.grd
+@@ -13,6 +13,7 @@
+       <include name="IDR_BLOCKED_PLUGIN_HTML" file="plugins/blocked_plugin.html" flattenhtml="true" type="BINDATA" />
+       <include name="IDR_DISABLED_PLUGIN_HTML" file="plugins/disabled_plugin.html" flattenhtml="true" type="BINDATA" />
+       <include name="IDR_PDF_PLUGIN_HTML" file="plugins/pdf_plugin.html" flattenhtml="true" type="BINDATA" />
++      <include name="IDR_RAIL_PAGE_FILTER_JS" file="../rail/page_filter.js" type="BINDATA" />
+     </includes>
+   </release>
+ </grit>
+diff --git a/chrome/browser/ui/tabs/tab_features.cc b/chrome/browser/ui/tabs/tab_features.cc
+--- a/chrome/browser/ui/tabs/tab_features.cc
++++ b/chrome/browser/ui/tabs/tab_features.cc
+@@ -92,6 +92,7 @@
+ #include "chrome/browser/preloading/prefetch/zero_suggest_prefetch/zero_suggest_prefetch_tab_helper.h"
+ #include "chrome/browser/profiles/profile.h"
+ #include "chrome/browser/profiles/profile_key.h"
++#include "chrome/browser/rail_content_blocker/page_filter_injector.h"
+ #include "chrome/browser/resource_coordinator/tab_helper.h"
+ #include "chrome/browser/sessions/session_tab_helper_factory.h"
+ #include "chrome/browser/signin/identity_manager_factory.h"
+@@ -448,6 +449,7 @@ void TabFeatures::Init(TabInterface& tab, Profile* profile) {
+   CreateSubresourceFilterWebContentsHelper(tab.GetContents());
+ 
+   ChromeTranslateClient::CreateForWebContents(tab.GetContents());
++  rail::PageFilterInjector::MaybeCreateForWebContents(tab.GetContents());
+ 
+   if (!content_settings::PageSpecificContentSettings::GetDelegateForWebContents(
+           tab.GetContents())) {
+@@ -1517,6 +1519,7 @@ void TabFeatures::WillDiscardContents(tabs::TabInterface* tab,
+   CreateSubresourceFilterWebContentsHelper(new_contents);
+ 
+   ChromeTranslateClient::CreateForWebContents(new_contents);
++  rail::PageFilterInjector::MaybeCreateForWebContents(new_contents);
+ 
+   if (!content_settings::PageSpecificContentSettings::GetDelegateForWebContents(
+           new_contents)) {
+diff --git a/chrome/browser/ui/tabs/BUILD.gn b/chrome/browser/ui/tabs/BUILD.gn
+--- a/chrome/browser/ui/tabs/BUILD.gn
++++ b/chrome/browser/ui/tabs/BUILD.gn
+@@ -607,6 +607,7 @@ if (!is_android) {
+       "//chrome/browser/profiles",
+       "//chrome/browser/profiles:profile",
+       "//chrome/browser/profiles:profile_manager",
++      "//chrome/browser/rail_content_blocker",
+       "//chrome/browser/safe_browsing",
+       "//chrome/browser/search",
+       "//chrome/browser/sessions",

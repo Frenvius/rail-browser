@@ -17,6 +17,7 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/rail_content_blocker/content_blocker.h"
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/common/pref_names.h"
 #include "components/favicon/core/favicon_service.h"
@@ -99,6 +100,27 @@ std::optional<std::string> ReadyVersionOf(const Updater* updater) {
   return updater ? updater->ready_version() : std::nullopt;
 }
 
+rail_settings::mojom::ContentBlockerStatePtr ContentBlockerState() {
+  if (!ContentBlocker::IsAvailable()) {
+    return nullptr;
+  }
+  const ContentBlocker& blocker = ContentBlocker::Get();
+  auto state = rail_settings::mojom::ContentBlockerState::New();
+  state->enabled = blocker.enabled();
+  for (const ContentBlocker::ListState& list : blocker.GetLists()) {
+    state->lists.push_back(rail_settings::mojom::FilterList::New(
+        list.id, list.name, list.source, list.regional, list.enabled));
+  }
+  state->allowed_sites = blocker.GetAllowedSites();
+  state->updating = blocker.updating();
+  state->update_failed = blocker.update_failed();
+  if (!blocker.last_updated().is_null()) {
+    state->last_updated_ms =
+        blocker.last_updated().InMillisecondsFSinceUnixEpoch();
+  }
+  return state;
+}
+
 std::vector<rail_settings::mojom::SiteRoutePtr> SiteRoutesFor(
     PrefService* prefs) {
   std::vector<rail_settings::mojom::SiteRoutePtr> routes;
@@ -127,6 +149,11 @@ RailSettingsUI::RailSettingsUI(content::WebUI* web_ui)
   if (Updater* updater = Updater::Get()) {
     update_subscription_ = updater->AddStatusCallback(
         base::BindRepeating(&RailSettingsUI::OnUpdateStatusChanged,
+                            weak_factory_.GetWeakPtr()));
+  }
+  if (ContentBlocker::IsAvailable()) {
+    content_blocker_subscription_ = ContentBlocker::Get().AddChangeCallback(
+        base::BindRepeating(&RailSettingsUI::OnContentBlockerChanged,
                             weak_factory_.GetWeakPtr()));
   }
 }
@@ -479,6 +506,34 @@ void RailSettingsUI::SetTabSleepExceptions(
 void RailSettingsUI::SetTabArchiveHours(const std::string& id,
                                         int32_t hours) {
   rail::SetTabArchiveHours(PrefsFor(web_ui()), id, hours);
+}
+
+void RailSettingsUI::GetContentBlocker(GetContentBlockerCallback callback) {
+  std::move(callback).Run(ContentBlockerState());
+}
+
+void RailSettingsUI::SetContentBlockerEnabled(bool enabled) {
+  ContentBlocker::Get().SetEnabled(enabled);
+}
+
+void RailSettingsUI::SetFilterListEnabled(const std::string& id,
+                                          bool enabled) {
+  ContentBlocker::Get().SetListEnabled(id, enabled);
+}
+
+void RailSettingsUI::UpdateFilterLists() {
+  ContentBlocker::Get().UpdateNow();
+}
+
+void RailSettingsUI::SetContentBlockerAllowedSites(
+    const std::vector<std::string>& sites) {
+  ContentBlocker::Get().SetAllowedSites(sites);
+}
+
+void RailSettingsUI::OnContentBlockerChanged() {
+  if (page_) {
+    page_->OnContentBlockerChanged(ContentBlockerState());
+  }
 }
 
 void RailSettingsUI::GetSiteRoutes(GetSiteRoutesCallback callback) {

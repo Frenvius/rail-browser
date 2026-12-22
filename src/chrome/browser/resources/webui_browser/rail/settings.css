@@ -443,7 +443,8 @@ h2.section + .sectionhint {
 #model,
 #routesite,
 #routeedit,
-#sleepsite {
+#sleepsite,
+#allowedsite {
   background: rgb(0 0 0 / 20%);
   border: 1px solid rgb(255 255 255 / 10%);
   border-radius: 6px;
@@ -460,7 +461,8 @@ h2.section + .sectionhint {
 #model:hover,
 #routesite:hover,
 #routeedit:hover,
-#sleepsite:hover {
+#sleepsite:hover,
+#allowedsite:hover {
   border-color: rgb(255 255 255 / 18%);
 }
 
@@ -468,14 +470,16 @@ h2.section + .sectionhint {
 #model:focus,
 #routesite:focus,
 #routeedit:focus,
-#sleepsite:focus {
+#sleepsite:focus,
+#allowedsite:focus {
   border-color: var(--rail-accent);
   box-shadow: 0 0 0 2px var(--rail-accent-soft);
 }
 
 #apikey::placeholder,
 #routesite::placeholder,
-#sleepsite::placeholder {
+#sleepsite::placeholder,
+#allowedsite::placeholder {
   color: var(--rail-placeholder);
 }
 
@@ -613,6 +617,7 @@ select,
 #routesite,
 #routeedit,
 #sleepsite,
+#allowedsite,
 #clearkey,
 #savekey,
 .sitebutton,

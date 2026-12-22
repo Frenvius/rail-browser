@@ -1,9 +1,10 @@
 # Third-party software redistributed by Rail
 
-Rail ships one third-party component that is not part of the Chromium source
-tree: uBlock Origin, bundled as a preinstalled extension. This file records what
-is shipped, under which license, and what each Rail release has to carry to stay
-compliant.
+Rail ships two kinds of third-party software that are not part of the Chromium
+source tree: uBlock Origin, bundled as a preinstalled extension, and the Rust
+crates linked into the browser for the built-in content blocker. This file
+records what is shipped, under which license, and what each Rail release has to
+carry to stay compliant.
 
 ## uBlock Origin
 
@@ -115,3 +116,33 @@ it survives a version bump but not a key rotation, and Chromium calls
 version or ID aborts the install with only a line in the extension error log.
 The source archive follows the version constant, so the next build fetches the
 matching one on its own.
+
+## Content blocker crates
+
+`src/third_party/rust/rail/vendor/` holds the crates.io sources, unmodified,
+that `//third_party/rust/rail` compiles into `chrome.dll`:
+
+| Crate | Version | License |
+|---|---|---|
+| adblock | 0.13.11 | MPL-2.0 |
+| arrayvec | 0.7.9 | MIT OR Apache-2.0 |
+| flatbuffers | 25.12.19 | Apache-2.0 |
+| idna | 1.1.0 | MIT OR Apache-2.0 |
+| idna_adapter | 1.2.2 | Apache-2.0 OR MIT |
+| percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
+| rustc-hash | 2.1.5 | Apache-2.0 OR MIT |
+| seahash | 4.1.0 | MIT |
+
+The seahash package publishes no license file; its `Cargo.toml` carries the
+license and the authors. Every other crate keeps its license text beside its
+source.
+
+MPL-2.0 is per file. It asks that recipients of the binary can get the source of
+the covered files and are told how, which the About section of Rail's settings
+does. A change to a file under `vendor/adblock` has to be published under the
+same license, so keep Rail's logic outside that directory.
+
+The filter lists are not shipped. The browser downloads them from easylist.to,
+easylist-downloads.adblockplus.org and AdGuard's FiltersRegistry on GitHub. The regional lists
+carry the terms of their own authors. EasyList and EasyPrivacy are licensed GPLv3 or CC BY-SA 3.0 at the user's choice.
+Bundling a copy in the installer would bring those terms to the release.

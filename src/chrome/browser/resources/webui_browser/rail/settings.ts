@@ -6,7 +6,7 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {isMac} from '//resources/js/platform.js';
 
-import type {ProfileDetail, SettingsProfile, SiteRoute} from '../rail_settings.mojom-webui.js';
+import type {ContentBlockerState, FilterList, ProfileDetail, SettingsProfile, SiteRoute} from '../rail_settings.mojom-webui.js';
 import {browserProxyFactory, UpdateStatus} from '../rail_settings.mojom-webui.js';
 
 import {pageFavicon} from './format_url.js';
@@ -107,6 +107,7 @@ export class RailSettingsElement extends CrLitElement {
       sleepMinutes_: {type: Number, state: true},
       sleepSites_: {type: Array, state: true},
       archiveHours_: {type: Object, state: true},
+      contentBlocker_: {type: Object, state: true},
       spaces_: {type: Array, state: true},
       routes_: {type: Array, state: true},
       favicons_: {type: Object, state: true},
@@ -129,9 +130,10 @@ export class RailSettingsElement extends CrLitElement {
   }
 
   protected accessor section_ = 'general';
-  protected readonly sections_ = [
+  private readonly allSections_ = [
     {id: 'general', label: 'General'},
     {id: 'tabs', label: 'Tabs'},
+    {id: 'blocker', label: 'Ad Blocker'},
     {id: 'profiles', label: 'Profiles'},
     {id: 'assistant', label: 'Assistant'},
     {id: 'about', label: 'About'},
@@ -164,6 +166,7 @@ export class RailSettingsElement extends CrLitElement {
   protected accessor sleepMinutes_ = 30;
   protected accessor sleepSites_: string[] = [];
   protected accessor archiveHours_: ArchiveHours = {};
+  protected accessor contentBlocker_: ContentBlockerState|null = null;
   protected accessor spaces_: SpaceChoice[] = [];
   protected accessor routes_: SiteRoute[] = [];
   protected accessor favicons_: {[key: string]: string} = {};
@@ -239,6 +242,9 @@ export class RailSettingsElement extends CrLitElement {
     router.onUpdateStatusChanged.addListener(
         (status: UpdateStatus, version: string|null) =>
             this.setUpdateStatus_(status, version));
+    router.onContentBlockerChanged.addListener((state: ContentBlockerState) => {
+      this.contentBlocker_ = state;
+    });
     router.onShowSection.addListener((section: string) => {
       this.section_ = section;
       this.onBackClick_();
@@ -252,6 +258,7 @@ export class RailSettingsElement extends CrLitElement {
         changedProperties as Map<PropertyKey, unknown>;
     if (changedPrivateProperties.has('routes_') ||
         changedPrivateProperties.has('sleepSites_') ||
+        changedPrivateProperties.has('contentBlocker_') ||
         changedPrivateProperties.has('spaces_')) {
       this.loadFavicons_();
     }
@@ -259,6 +266,7 @@ export class RailSettingsElement extends CrLitElement {
 
   private async load_() {
     const handler = browserProxyFactory.getInstance().handler;
+    this.contentBlocker_ = (await handler.getContentBlocker()).state;
     const [{profiles}, {value}] =
         await Promise.all([handler.listProfiles(), handler.getSidebarState()]);
     const organize = await handler.getOrganizeSettings();
@@ -507,6 +515,101 @@ export class RailSettingsElement extends CrLitElement {
     this.sleepSites_ = sites;
   }
 
+  protected visibleSections_() {
+    return this.allSections_.filter(
+        section => section.id !== 'blocker' || this.contentBlocker_);
+  }
+
+  protected onContentBlockerChange_(e: CustomEvent<boolean>) {
+    browserProxyFactory.getInstance().handler.setContentBlockerEnabled(
+        e.detail);
+  }
+
+  protected onFilterListChange_(e: CustomEvent<boolean>) {
+    const id = (e.currentTarget as HTMLElement).dataset['list']!;
+    browserProxyFactory.getInstance().handler.setFilterListEnabled(
+        id, e.detail);
+  }
+
+  protected generalLists_(): FilterList[] {
+    return this.contentBlocker_?.lists.filter(list => !list.regional) ?? [];
+  }
+
+  protected regionalLists_(enabled: boolean): FilterList[] {
+    return this.contentBlocker_?.lists.filter(
+               list => list.regional && list.enabled === enabled) ??
+        [];
+  }
+
+  protected onRegionalListChange_(e: Event) {
+    const select = e.target as HTMLSelectElement;
+    const id = select.value;
+    select.value = '';
+    if (id) {
+      browserProxyFactory.getInstance().handler.setFilterListEnabled(id, true);
+    }
+  }
+
+  protected onRemoveRegionalListClick_(e: Event) {
+    const id = (e.currentTarget as HTMLElement).dataset['list']!;
+    browserProxyFactory.getInstance().handler.setFilterListEnabled(id, false);
+  }
+
+  protected onUpdateFilterListsClick_() {
+    browserProxyFactory.getInstance().handler.updateFilterLists();
+  }
+
+  protected filterListsMessage_(state: ContentBlockerState): string {
+    if (state.updating) {
+      return 'Downloading the latest lists...';
+    }
+    if (state.updateFailed) {
+      return 'Couldn\'t update every list. Check your connection and ' +
+          'try again.';
+    }
+    if (state.lastUpdatedMs === null) {
+      return state.lists.some(list => list.enabled) ?
+          'The lists have not been downloaded yet.' :
+          'Turn on a list to block ads or trackers.';
+    }
+    const date = new Date(state.lastUpdatedMs).toLocaleString(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    });
+    return `Updated ${date}. Rail updates them every few days.`;
+  }
+
+  protected onAllowedSiteKeydown_(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      this.onAddAllowedSiteClick_();
+    }
+  }
+
+  protected onAddAllowedSiteClick_() {
+    const input =
+        this.shadowRoot.querySelector<HTMLInputElement>('#allowedsite');
+    const sites = this.contentBlocker_?.allowedSites;
+    if (!input || !sites) {
+      return;
+    }
+    const site = normalizeSleepSite(input.value);
+    input.value = '';
+    if (site && !sites.includes(site)) {
+      this.setAllowedSites_([...sites, site]);
+    }
+  }
+
+  protected onRemoveAllowedSiteClick_(e: Event) {
+    const site = (e.currentTarget as HTMLElement).dataset['site'];
+    this.setAllowedSites_((this.contentBlocker_?.allowedSites ?? [])
+                              .filter(entry => entry !== site));
+  }
+
+  private setAllowedSites_(sites: string[]) {
+    browserProxyFactory.getInstance().handler.setContentBlockerAllowedSites(
+        sites);
+  }
+
   protected onRouteSiteKeydown_(e: KeyboardEvent) {
     this.routeInvalid_ = false;
     if (e.key === 'Enter') {
@@ -619,6 +722,8 @@ export class RailSettingsElement extends CrLitElement {
           route => ({site: route.domain,
                      profile: this.spaceProfile_(route.spaceId)})),
       ...this.sleepSites_.map(site => ({site, profile: ''})),
+      ...(this.contentBlocker_?.allowedSites ?? [])
+          .map(site => ({site, profile: ''})),
     ];
     const handler = browserProxyFactory.getInstance().handler;
     for (const {site, profile} of wanted) {
