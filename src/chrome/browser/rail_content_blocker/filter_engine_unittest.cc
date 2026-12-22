@@ -16,8 +16,23 @@ bool Blocks(const FilterEngine& engine,
             const char* url,
             const char* source,
             const char* type) {
-  return engine.ShouldBlock(GURL(url), url::Origin::Create(GURL(source)), type,
-                            "GET");
+  return engine.Check(GURL(url), url::Origin::Create(GURL(source)), type, "GET")
+      .blocked;
+}
+
+bool BlocksPopup(const FilterEngine& engine,
+                 const char* url,
+                 const char* source) {
+  return engine.BlocksPopup(GURL(url), url::Origin::Create(GURL(source)));
+}
+
+std::string ReplacementFor(const FilterEngine& engine,
+                           const char* url,
+                           const char* type) {
+  return engine
+      .Check(GURL(url), url::Origin::Create(GURL("https://news.test/")), type,
+             "GET")
+      .replacement;
 }
 
 }
@@ -105,9 +120,26 @@ TEST(FilterEngineTest, InjectsTheYouTubeScriptsOnlyThere) {
   const FilterEngine engine({"||ads.example^\n"});
   const std::string script =
       engine.GetPageRules(GURL("https://www.youtube.com/watch?v=a")).script;
-  EXPECT_TRUE(script.contains("pruneJson(\""));
+  EXPECT_TRUE(script.contains("jsonPrune(\""));
   EXPECT_TRUE(script.contains("requestWithoutAds(\""));
   EXPECT_EQ(engine.GetPageRules(GURL("https://news.test/")).script, "");
+}
+
+TEST(FilterEngineTest, RunsTheScriptsAListNames) {
+  const FilterEngine engine(
+      {"site.test##+js(aopr, adsBlocked)\nsite.test##+js(set, canRunAds, "
+       "true)\n"
+       "site.test##+js(trusted-set-cookie, a, b)\n"
+       "quiet.site.test#@#+js(aopr, adsBlocked)\n"});
+  const std::string script =
+      engine.GetPageRules(GURL("https://site.test/")).script;
+  EXPECT_TRUE(script.starts_with("(() => {"));
+  EXPECT_TRUE(script.contains("abortOnPropertyRead(\"adsBlocked\")"));
+  EXPECT_TRUE(script.contains("setConstant(\"canRunAds\", \"true\")"));
+  EXPECT_TRUE(script.contains("function whenOwnerExists("));
+  EXPECT_FALSE(script.contains("trusted"));
+  EXPECT_FALSE(engine.GetPageRules(GURL("https://quiet.site.test/"))
+                   .script.contains("abortOnPropertyRead(\"adsBlocked\")"));
 }
 
 TEST(FilterEngineTest, BlocksWebSockets) {
@@ -116,6 +148,52 @@ TEST(FilterEngineTest, BlocksWebSockets) {
       Blocks(engine, "wss://ads.example/s", "https://news.test/", "websocket"));
   EXPECT_FALSE(
       Blocks(engine, "https://ads.example/s", "https://news.test/", "script"));
+}
+
+TEST(FilterEngineTest, BlocksPopupsOnlyWithPopupRules) {
+  const FilterEngine engine(
+      {"||pop.example^$popup\n||both.example^$script,popup,third-party\n"
+       "||ads.example^\n/click?$popup,domain=news.test\n"
+       "@@||pop.example/ok$popup\n"});
+  EXPECT_TRUE(BlocksPopup(engine, "https://pop.example/a", "https://a.test/"));
+  EXPECT_FALSE(
+      BlocksPopup(engine, "https://pop.example/ok", "https://a.test/"));
+  EXPECT_FALSE(BlocksPopup(engine, "https://ads.example/", "https://a.test/"));
+  EXPECT_TRUE(
+      BlocksPopup(engine, "https://x.test/click?1", "https://news.test/"));
+  EXPECT_FALSE(
+      BlocksPopup(engine, "https://x.test/click?1", "https://a.test/"));
+  EXPECT_TRUE(BlocksPopup(engine, "https://both.example/", "https://a.test/"));
+  EXPECT_FALSE(BlocksPopup(engine, "https://both.example/",
+                           "https://www.both.example/"));
+  EXPECT_TRUE(
+      Blocks(engine, "https://both.example/a.js", "https://a.test/", "script"));
+  EXPECT_FALSE(
+      Blocks(engine, "https://pop.example/a.js", "https://a.test/", "script"));
+}
+
+TEST(FilterEngineTest, ReplacesBlockedRequests) {
+  const FilterEngine engine(
+      {"||ads.example/ima3.js$script,redirect=google-ima.js\n"
+       "||ads.example/a.mp4$media,rewrite=abp-resource:blank-mp4\n"
+       "||ads.example/x$redirect=noopjs:10\n"
+       "*$script,redirect-rule=noop.js,domain=news.test\n"
+       "||plain.example^\n||plain.example/gone$redirect=missing\n"});
+  EXPECT_TRUE(Blocks(engine, "https://ads.example/ima3.js",
+                     "https://news.test/", "script"));
+  EXPECT_TRUE(Blocks(engine, "https://ads.example/a.mp4", "https://news.test/",
+                     "media"));
+  EXPECT_TRUE(ReplacementFor(engine, "https://ads.example/ima3.js", "script")
+                  .starts_with("data:application/javascript;base64,"));
+  EXPECT_TRUE(ReplacementFor(engine, "https://ads.example/a.mp4", "media")
+                  .starts_with("data:video/mp4;base64,"));
+  EXPECT_NE(ReplacementFor(engine, "https://ads.example/x", "script"), "");
+  EXPECT_NE(ReplacementFor(engine, "https://plain.example/a.js", "script"), "");
+  EXPECT_FALSE(Blocks(engine, "https://fine.example/a.js", "https://news.test/",
+                      "script"));
+  EXPECT_EQ(ReplacementFor(engine, "https://plain.example/gone", "image"), "");
+  EXPECT_TRUE(Blocks(engine, "https://plain.example/gone", "https://news.test/",
+                     "image"));
 }
 
 TEST(DomainResolverTest, UsesPublicSuffixList) {

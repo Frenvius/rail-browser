@@ -1,0 +1,45 @@
+abort-current-script acs abort-current-inline-script acis
+abort-on-property-read aopr
+abort-on-property-write aopw
+abort-on-stack-trace aost
+adjust-set-interval adjust-setInterval nano-sib nano-setInterval-booster
+adjust-set-timeout adjust-setTimeout nano-stb nano-setTimeout-booster
+close-window window-close-if
+prevent-add-event-listener prevent-addEventListener addEventListener-defuser aeld
+prevent-eval-if noeval-if
+prevent-fetch no-fetch-if
+prevent-inner-html prevent-innerHTML
+prevent-refresh refresh-defuser
+prevent-request-animation-frame prevent-requestAnimationFrame no-requestAnimationFrame-if norafif
+prevent-set-interval prevent-setInterval no-setInterval-if nosiif setInterval-defuser
+prevent-set-timeout prevent-setTimeout no-setTimeout-if nostif setTimeout-defuser
+prevent-window-open no-window-open-if nowoif window.open-defuser
+prevent-xhr no-xhr-if
+remove-attr ra
+remove-class rc
+remove-cookie cookie-remover
+remove-node-text rmnt
+set-constant set
+1x1.gif 1x1-transparent.gif 1x1-transparent-gif abp-resource:1x1-transparent-gif
+2x2.png 2x2-transparent.png abp-resource:2x2-transparent-png
+32x32.png 32x32-transparent.png abp-resource:32x32-transparent-png
+amazon_apstag.js amazon-apstag
+chartbeat.js chartbeat.com/chartbeat.js static-chartbeat
+fingerprint2.js fingerprintjs2
+google-analytics_analytics.js google-analytics google-analytics.com/analytics.js
+google-ima.js google-ima3
+googlesyndication_adsbygoogle.js googlesyndication-adsbygoogle googlesyndication.com/adsbygoogle.js
+googletagmanager_gtm.js googletagmanager-gtm googletagmanager.com/gtm.js
+googletagservices_gpt.js googletagservices-gpt googletagservices.com/gpt.js
+nofab.js prevent-fab.js fuckadblock.js-3.2.0 prevent-fab-3.2.0
+noop.js noopjs blank-js abp-resource:blank-js
+noop.txt nooptext blank-text abp-resource:blank-text
+noop.css noopcss blank-css abp-resource:blank-css
+noop.html noopframe blank-html abp-resource:blank-html
+noop.json noopjson
+noop-0.1s.mp3 noopmp3-0.1s blank-mp3 abp-resource:blank-mp3
+noop-1s.mp4 noopmp4-1s blank-mp4 abp-resource:blank-mp4
+noopvast-2.0.xml noopvast-2.0
+noopvast-3.0.xml noopvast-3.0
+noopvast-4.0.xml noopvast-4.0
+noop-vmap1.0.xml noop-vmap1.0 noopvmap-1.0

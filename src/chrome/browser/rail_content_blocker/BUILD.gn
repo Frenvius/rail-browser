@@ -17,9 +17,70 @@ rust_static_library("filter_engine_rust") {
   crate_root = "filter_engine.rs"
   sources = [ crate_root ]
   inputs = [
-    "rules/prune_json.js",
+    "rules/abort_current_script.js",
+    "rules/abort_on_property_read.js",
+    "rules/abort_on_property_write.js",
+    "rules/abort_on_stack_trace.js",
+    "rules/adjust_set_interval.js",
+    "rules/adjust_set_timeout.js",
+    "rules/aliases.txt",
+    "rules/close_window.js",
+    "rules/disable_newtab_links.js",
+    "rules/href_sanitizer.js",
+    "rules/json_prune.js",
+    "rules/json_prune_fetch_response.js",
+    "rules/json_prune_xhr_response.js",
+    "rules/m3u_prune.js",
+    "rules/prevent_add_event_listener.js",
+    "rules/prevent_eval_if.js",
+    "rules/prevent_fetch.js",
+    "rules/prevent_inner_html.js",
+    "rules/prevent_refresh.js",
+    "rules/prevent_request_animation_frame.js",
+    "rules/prevent_set_interval.js",
+    "rules/prevent_set_timeout.js",
+    "rules/prevent_window_open.js",
+    "rules/prevent_xhr.js",
     "rules/rail.txt",
+    "rules/remove_attr.js",
+    "rules/remove_class.js",
+    "rules/remove_cookie.js",
+    "rules/remove_node_text.js",
+    "rules/replacements/1x1.gif",
+    "rules/replacements/2x2.png",
+    "rules/replacements/32x32.png",
+    "rules/replacements/amazon_apstag.js",
+    "rules/replacements/chartbeat.js",
+    "rules/replacements/fingerprint2.js",
+    "rules/replacements/google-analytics_analytics.js",
+    "rules/replacements/google-ima.js",
+    "rules/replacements/googlesyndication_adsbygoogle.js",
+    "rules/replacements/googletagmanager_gtm.js",
+    "rules/replacements/googletagservices_gpt.js",
+    "rules/replacements/nofab.js",
+    "rules/replacements/noop-0.1s.mp3",
+    "rules/replacements/noop-1s.mp4",
+    "rules/replacements/noop-vmap1.0.xml",
+    "rules/replacements/noop.css",
+    "rules/replacements/noop.html",
+    "rules/replacements/noop.js",
+    "rules/replacements/noop.json",
+    "rules/replacements/noop.txt",
+    "rules/replacements/noopvast-2.0.xml",
+    "rules/replacements/noopvast-3.0.xml",
+    "rules/replacements/noopvast-4.0.xml",
+    "rules/replacements/prebid-ads.js",
     "rules/request_without_ads.js",
+    "rules/set_attr.js",
+    "rules/set_constant.js",
+    "rules/set_cookie.js",
+    "rules/set_cookie_reload.js",
+    "rules/set_local_storage_item.js",
+    "rules/set_session_storage_item.js",
+    "rules/shared.js",
+    "rules/spoof_css.js",
+    "rules/xml_prune.js",
+    "rules/version.txt",
   ]
   cxx_bindings = [ crate_root ]
   allow_unsafe = true
@@ -33,6 +94,7 @@ rust_static_library("filter_engine_rust") {
 
 source_set("page_rules") {
   sources = [
+    "blocking_decision.h",
     "page_rules.cc",
     "page_rules.h",
   ]
@@ -42,6 +104,8 @@ source_set("filter_engine") {
   sources = [
     "filter_engine.cc",
     "filter_engine.h",
+    "rail_rules.cc",
+    "rail_rules.h",
   ]
   public_deps = [
     ":filter_engine_rust",
@@ -49,7 +113,10 @@ source_set("filter_engine") {
     "//base",
     "//url",
   ]
-  deps = [ "//net" ]
+  deps = [
+    "//net",
+    "//third_party/boringssl",
+  ]
 }
 
 source_set("rail_content_blocker") {
@@ -58,12 +125,14 @@ source_set("rail_content_blocker") {
     "content_blocker_proxy.h",
     "page_block_counter.h",
     "page_filter_injector.h",
+    "popup_filter.h",
   ]
   sources = [
     "content_blocker.cc",
     "content_blocker_proxy.cc",
     "page_block_counter.cc",
     "page_filter_injector.cc",
+    "popup_filter.cc",
   ]
   public_deps = [
     ":page_rules",
@@ -82,19 +151,25 @@ source_set("rail_content_blocker") {
     "//components/prefs",
     "//extensions/browser",
     "//extensions/common",
+    "//mojo/public/cpp/system",
     "//net",
     "//third_party/blink/public/common",
     "//third_party/blink/public/mojom:mojom_platform",
+    "//ui/base",
     "//url",
   ]
 }
 
 test("rail_content_blocker_unittests") {
-  sources = [ "filter_engine_unittest.cc" ]
+  sources = [
+    "filter_engine_unittest.cc",
+    "rail_rules_unittest.cc",
+  ]
   deps = [
     ":filter_engine",
     "//base/test:run_all_unittests",
     "//base/test:test_support",
+    "//third_party/boringssl",
     "//testing/gtest",
     "//url",
   ]

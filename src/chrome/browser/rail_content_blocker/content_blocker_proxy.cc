@@ -1,5 +1,6 @@
 #include "chrome/browser/rail_content_blocker/content_blocker_proxy.h"
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
@@ -8,7 +9,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/byte_size.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/memory/weak_ptr.h"
 #include "chrome/browser/profiles/profile.h"
@@ -20,15 +24,19 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
+#include "mojo/public/cpp/system/data_pipe.h"
+#include "net/base/data_url.h"
 #include "net/base/isolation_info.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
 #include "net/url_request/redirect_info.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/self_deleting_url_loader_factory.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/url_loader_factory_builder.h"
 #include "services/network/public/mojom/early_hints.mojom.h"
+#include "services/network/public/mojom/fetch_api.mojom.h"
 #include "services/network/public/mojom/http_raw_headers.mojom.h"
 #include "services/network/public/mojom/url_loader.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
@@ -79,23 +87,74 @@ url::Origin SourceOf(const url::Origin& initiator) {
       initiator.GetTupleOrPrecursorTupleIfOpaque().GetURL());
 }
 
-bool ShouldBlock(const BlockingScope& scope,
-                 const network::ResourceRequest& request) {
+BlockingDecision Check(const BlockingScope& scope,
+                       const network::ResourceRequest& request) {
   if (!ContentBlocker::Get().enabled() || !scope.profile ||
       !request.url.SchemeIsHTTPOrHTTPS() || !request.request_initiator ||
       IsMainFrameLoad(request)) {
-    return false;
+    return {};
   }
   const url::Origin source = SourceOf(*request.request_initiator);
-  return IsWebOrigin(source) &&
-         ContentBlocker::Get().ShouldBlock(request, source) &&
-         IsFilteringActive(scope.profile.get(),
-                           scope.top_frame.value_or(source).host());
+  if (!IsWebOrigin(source)) {
+    return {};
+  }
+  BlockingDecision decision = ContentBlocker::Get().Check(request, source);
+  return decision.blocked &&
+                 IsFilteringActive(scope.profile.get(),
+                                   scope.top_frame.value_or(source).host())
+             ? decision
+             : BlockingDecision();
+}
+
+network::mojom::FetchResponseType ResponseTypeFor(
+    const network::ResourceRequest& request) {
+  using network::mojom::FetchResponseType;
+  using network::mojom::RequestMode;
+  if (request.mode == RequestMode::kNavigate ||
+      request.request_initiator->IsSameOriginWith(request.url)) {
+    return FetchResponseType::kBasic;
+  }
+  return request.mode == RequestMode::kNoCors ? FetchResponseType::kOpaque
+                                              : FetchResponseType::kCors;
+}
+
+bool Replace(const network::ResourceRequest& request,
+             const std::string& replacement,
+             network::mojom::URLLoaderClient& client) {
+  std::string mime_type;
+  std::string charset;
+  std::string content;
+  mojo::ScopedDataPipeProducerHandle producer;
+  mojo::ScopedDataPipeConsumerHandle consumer;
+  if (!net::DataURL::Parse(GURL(replacement), &mime_type, &charset, &content) ||
+      mojo::CreateDataPipe(std::max<size_t>(content.size(), 1), producer,
+                           consumer) != MOJO_RESULT_OK ||
+      (!content.empty() &&
+       producer->WriteAllData(base::as_byte_span(content)) != MOJO_RESULT_OK)) {
+    return false;
+  }
+  auto head = network::mojom::URLResponseHead::New();
+  head->headers = net::HttpResponseHeaders::TryToCreate("HTTP/1.1 200 OK");
+  head->headers->SetHeader("Content-Type", mime_type);
+  head->mime_type = mime_type;
+  head->content_length = content.size();
+  head->response_type = ResponseTypeFor(request);
+  client.OnReceiveResponse(std::move(head), std::move(consumer), std::nullopt);
+  network::URLLoaderCompletionStatus status(net::OK);
+  status.decoded_body_length = base::ByteSize(content.size());
+  client.OnComplete(status);
+  return true;
 }
 
 void Block(const BlockingScope& scope,
+           const network::ResourceRequest& request,
+           const BlockingDecision& decision,
            network::mojom::URLLoaderClient& client) {
   PageBlockCounter::Record(scope.main_frame);
+  if (!decision.replacement.empty() &&
+      Replace(request, decision.replacement, client)) {
+    return;
+  }
   network::URLLoaderCompletionStatus status(net::ERR_BLOCKED_BY_CLIENT);
   status.should_collapse_initiator = true;
   client.OnComplete(status);
@@ -129,9 +188,10 @@ class RedirectFilter : public network::mojom::URLLoaderClient {
                          network::mojom::URLResponseHeadPtr head) override {
     request_.url = redirect.new_url;
     request_.method = redirect.new_method;
-    if (ShouldBlock(scope_, request_)) {
+    if (const BlockingDecision decision = Check(scope_, request_);
+        decision.blocked) {
       blocked_ = true;
-      Block(scope_, *client_);
+      Block(scope_, request_, decision, *client_);
       return;
     }
     client_->OnReceiveRedirect(redirect, std::move(head));
@@ -174,10 +234,11 @@ mojo::PendingRemote<network::mojom::URLLoaderClient> FilterRedirects(
 void Forward(network::mojom::URLLoaderFactory* target,
              const BlockingScope& scope,
              PendingRequest pending) {
-  if (ShouldBlock(scope, pending.request)) {
+  if (const BlockingDecision decision = Check(scope, pending.request);
+      decision.blocked) {
     mojo::Remote<network::mojom::URLLoaderClient> client(
         std::move(pending.client));
-    Block(scope, *client);
+    Block(scope, pending.request, decision, *client);
     return;
   }
   if (!IsMainFrameLoad(pending.request)) {

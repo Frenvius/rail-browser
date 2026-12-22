@@ -21,28 +21,44 @@ std::vector<std::string> ToStrings(const rust::Vec<rust::String>& strings) {
   return result;
 }
 
-}
-
-FilterEngine::FilterEngine(const std::vector<std::string>& lists)
-    : engine_(build_filter_engine(lists)) {}
-
-FilterEngine::~FilterEngine() = default;
-
-bool FilterEngine::ShouldBlock(const GURL& url,
-                               const url::Origin& source,
-                               std::string_view resource_type,
-                               std::string_view method) const {
-  const bool third_party = !net::registry_controlled_domains::SameDomainOrHost(
-      url, source,
-      net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES);
-  return engine_->should_block(NetworkRequest{
+NetworkRequest ToNetworkRequest(const GURL& url,
+                                const url::Origin& source,
+                                std::string_view resource_type,
+                                std::string_view method) {
+  return {
       .url = ToRustStr(url.spec()),
       .host = ToRustStr(url.host()),
       .source_host = ToRustStr(source.host()),
       .resource_type = ToRustStr(resource_type),
       .method = ToRustStr(method),
-      .third_party = third_party,
-  });
+      .third_party = !net::registry_controlled_domains::SameDomainOrHost(
+          url, source,
+          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES),
+  };
+}
+
+}
+
+FilterEngine::FilterEngine(const std::vector<std::string>& lists,
+                           const RailRules& rail_rules)
+    : engine_(build_filter_engine(lists, rail_rules)) {}
+
+FilterEngine::~FilterEngine() = default;
+
+BlockingDecision FilterEngine::Check(const GURL& url,
+                                     const url::Origin& source,
+                                     std::string_view resource_type,
+                                     std::string_view method) const {
+  const RustDecision found =
+      engine_->check(ToNetworkRequest(url, source, resource_type, method));
+  return {.blocked = found.blocked,
+          .replacement = std::string(found.replacement)};
+}
+
+bool FilterEngine::BlocksPopup(const GURL& url,
+                               const url::Origin& source) const {
+  return engine_->blocks_popup(
+      ToNetworkRequest(url, source, "document", "GET"));
 }
 
 PageRules FilterEngine::GetPageRules(const GURL& url) const {

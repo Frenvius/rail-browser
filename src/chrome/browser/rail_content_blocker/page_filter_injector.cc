@@ -12,6 +12,7 @@
 #include "chrome/browser/rail_content_blocker/content_blocker.h"
 #include "chrome/browser/rail_content_blocker/content_blocker_proxy.h"
 #include "chrome/browser/rail_content_blocker/page_rules.h"
+#include "chrome/browser/rail_content_blocker/popup_filter.h"
 #include "chrome/common/rail/page_filter.mojom.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/render_frame_host.h"
@@ -105,6 +106,7 @@ void PageFilterInjector::MaybeCreateForWebContents(
     content::WebContents* contents) {
   if (ContentBlocker::IsAvailable()) {
     CreateForWebContents(contents);
+    PopupFilter::CreateForWebContents(contents);
   }
 }
 

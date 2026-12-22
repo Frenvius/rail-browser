@@ -16273,15 +16273,27 @@ diff --git a/chrome/browser/BUILD.gn b/chrome/browser/BUILD.gn
 diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/chrome_content_browser_client.cc
 --- a/chrome/browser/chrome_content_browser_client.cc
 +++ b/chrome/browser/chrome_content_browser_client.cc
-@@ -173,6 +173,7 @@
+@@ -173,6 +173,8 @@
  #include "chrome/browser/profiles/renderer_updater.h"
  #include "chrome/browser/profiles/renderer_updater_factory.h"
  #include "chrome/browser/pwc/privileged_web_contents.h"
 +#include "chrome/browser/rail_content_blocker/content_blocker_proxy.h"
++#include "chrome/browser/rail_content_blocker/popup_filter.h"
  #include "chrome/browser/renderer_host/chrome_navigation_ui_data.h"
  #include "chrome/browser/renderer_preferences_util.h"
  #include "chrome/browser/safe_browsing/url_checker_delegate_impl.h"
-@@ -6950,6 +6951,9 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
+@@ -4638,6 +4640,10 @@ bool ChromeContentBrowserClient::CanCreateWindow(
+     }
+   }
+
++  if (rail::MaybeBlockPopup(opener, target_url)) {
++    return false;
++  }
++
+   const BlockedWindowParams blocked_params(
+       target_url, opener->GetGlobalFrameToken(), source_origin,
+       opener->GetSiteInstance(), referrer, frame_name, disposition, features,
+@@ -6950,6 +6956,9 @@ void ChromeContentBrowserClient::WillCreateURLLoaderFactory(
    }
  #endif
  
@@ -16291,7 +16303,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
    // Install the HTTP Header Injection proxying factory.
    enterprise_custom_headers::HttpHeaderInjectionProxyingURLLoaderFactory::
        MaybeProxyRequest(browser_context, factory_builder);
-@@ -7102,6 +7106,9 @@ ChromeContentBrowserClient::
+@@ -7102,6 +7111,9 @@ ChromeContentBrowserClient::
  
  bool ChromeContentBrowserClient::WillInterceptWebSocket(
      content::RenderFrameHost* frame) {
@@ -16301,7 +16313,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
  #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
    if (!frame) {
      return false;
-@@ -7149,11 +7156,18 @@ void ChromeContentBrowserClient::CreateWebSocket(
+@@ -7149,11 +7161,18 @@ void ChromeContentBrowserClient::CreateWebSocket(
    if (!frame) {
      return;
    }
@@ -16321,7 +16333,7 @@ diff --git a/chrome/browser/chrome_content_browser_client.cc b/chrome/browser/ch
    web_request_api->ProxyWebSocket(
        frame, std::move(factory), url, site_for_cookies, user_agent,
        std::move(handshake_client), std::move(options.header_client));
-@@ -7168,6 +7182,11 @@ void ChromeContentBrowserClient::WillCreateWebTransport(
+@@ -7168,6 +7187,11 @@ void ChromeContentBrowserClient::WillCreateWebTransport(
      mojo::PendingRemote<network::mojom::WebTransportHandshakeClient>
          handshake_client,
      WillCreateWebTransportCallback callback) {

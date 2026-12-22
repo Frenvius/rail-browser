@@ -18,6 +18,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
+#include "chrome/browser/rail_content_blocker/blocking_decision.h"
 #include "chrome/browser/rail_content_blocker/page_rules.h"
 
 class GURL;
@@ -79,9 +80,10 @@ class ContentBlocker {
   bool is_ready() const { return ready_; }
   void RunWhenReady(base::OnceClosure callback);
 
-  bool ShouldBlock(const network::ResourceRequest& request,
-                   const url::Origin& source) const;
+  BlockingDecision Check(const network::ResourceRequest& request,
+                         const url::Origin& source) const;
   bool ShouldBlockSocket(const GURL& url, const url::Origin& source) const;
+  bool ShouldBlockPopup(const GURL& url, const url::Origin& source) const;
 
   PageRules GetPageRules(const GURL& url) const;
   std::string GetHiddenStyleSheet(
@@ -101,17 +103,18 @@ class ContentBlocker {
   ~ContentBlocker();
 
   static LoadedEngine LoadEngine(std::vector<size_t> lists);
-  static std::vector<size_t> FindStaleLists(std::vector<size_t> lists);
-  static bool StoreList(size_t index, const base::FilePath& download);
+  static std::vector<size_t> FindStale(std::vector<size_t> sources);
+  static bool Store(size_t source, const base::FilePath& download);
 
   std::vector<size_t> EnabledLists() const;
+  std::vector<size_t> EnabledSources() const;
   void Start();
   void Reload();
   void OnEngineLoaded(LoadedEngine loaded);
   void Refresh();
-  void Download(std::vector<size_t> lists);
+  void Download(std::vector<size_t> sources);
   void DownloadNext();
-  void OnDownloaded(size_t index, base::FilePath download);
+  void OnDownloaded(size_t source, base::FilePath download);
   void OnStored(bool stored);
 
   bool started_ = false;

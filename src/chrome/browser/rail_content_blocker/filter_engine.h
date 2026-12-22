@@ -5,6 +5,7 @@
 #include <string_view>
 #include <vector>
 
+#include "chrome/browser/rail_content_blocker/blocking_decision.h"
 #include "chrome/browser/rail_content_blocker/filter_engine.rs.h"
 #include "chrome/browser/rail_content_blocker/page_rules.h"
 #include "third_party/rust/cxx/v1/cxx.h"
@@ -19,15 +20,17 @@ namespace rail {
 
 class FilterEngine {
  public:
-  explicit FilterEngine(const std::vector<std::string>& lists);
+  explicit FilterEngine(const std::vector<std::string>& lists,
+                        const RailRules& rail_rules = built_in_rules());
   FilterEngine(const FilterEngine&) = delete;
   FilterEngine& operator=(const FilterEngine&) = delete;
   ~FilterEngine();
 
-  bool ShouldBlock(const GURL& url,
-                   const url::Origin& source,
-                   std::string_view resource_type,
-                   std::string_view method) const;
+  BlockingDecision Check(const GURL& url,
+                         const url::Origin& source,
+                         std::string_view resource_type,
+                         std::string_view method) const;
+  bool BlocksPopup(const GURL& url, const url::Origin& source) const;
 
   PageRules GetPageRules(const GURL& url) const;
 

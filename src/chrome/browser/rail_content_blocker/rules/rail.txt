@@ -1,2 +1,3 @@
-youtube.com##+js(prune-json, playerAds adPlacements adSlots adBreakHeartbeatParams playerResponse.playerAds playerResponse.adPlacements playerResponse.adSlots *.playerResponse.playerAds *.playerResponse.adPlacements *.playerResponse.adSlots)
+youtube.com,youtube-nocookie.com##+js(json-prune, playerAds adPlacements adSlots adBreakHeartbeatParams playerResponse.playerAds playerResponse.adPlacements playerResponse.adSlots *.playerResponse.playerAds *.playerResponse.adPlacements *.playerResponse.adSlots)
 youtube.com##+js(request-without-ads, oAEBogYBLg)
+||fundingchoicesmessages.google.com^$third-party

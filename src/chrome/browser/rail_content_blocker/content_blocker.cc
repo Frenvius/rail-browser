@@ -8,6 +8,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/command_line.h"
 #include "base/files/file.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
@@ -22,6 +23,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/rail_content_blocker/filter_engine.h"
+#include "chrome/browser/rail_content_blocker/rail_rules.h"
 #include "chrome/common/chrome_paths.h"
 #include "components/language/core/browser/pref_names.h"
 #include "components/prefs/pref_registry_simple.h"
@@ -51,8 +53,8 @@ struct FilterList {
 };
 
 constexpr auto kFilterLists = std::to_array<FilterList>({
-    {"easylist", "Ads", "EasyList", "https://easylist.to/easylist/easylist.txt",
-     ""},
+    {"ads", "Ads", "EasyList and AdGuard Base",
+     "https://filters.adtidy.org/extension/ublock/filters/2.txt", ""},
     {"easyprivacy", "Trackers", "EasyPrivacy",
      "https://easylist.to/easylist/easyprivacy.txt", ""},
     {"arabic", "Arabic", "Liste AR",
@@ -111,6 +113,13 @@ constexpr auto kFilterLists = std::to_array<FilterList>({
      "https://easylist-downloads.adblockplus.org/abpvn.txt", "vi"},
 });
 
+constexpr size_t kRailRules = kFilterLists.size();
+constexpr char kRailRulesId[] = "rail";
+constexpr char kRailRulesUrl[] =
+    "https://raw.githubusercontent.com/Frenvius/rail-browser/master/feeds/"
+    "rail_rules.txt";
+constexpr char kRailRulesUrlSwitch[] = "rail-rules-url";
+
 constexpr char kEnabledPref[] = "rail.content_blocker.enabled";
 constexpr char kListsPref[] = "rail.content_blocker.lists";
 constexpr char kAllowedSitesPref[] = "rail.content_blocker.allowed_sites";
@@ -122,6 +131,7 @@ constexpr size_t kMinListBytes = 4 * 1024;
 constexpr size_t kMaxListBytes = 32 * 1024 * 1024;
 constexpr base::TimeDelta kDownloadTimeout = base::Minutes(2);
 constexpr base::TimeDelta kListLifetime = base::Days(4);
+constexpr base::TimeDelta kRailRulesLifetime = base::Hours(6);
 constexpr base::TimeDelta kRefreshInterval = base::Minutes(15);
 
 constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
@@ -130,13 +140,14 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
         sender: "Rail Content Blocker"
         description:
           "Downloads the public filter lists that name the ads and trackers "
-          "the built-in content blocker stops."
+          "the built-in content blocker stops, and Rail's own signed rules."
         trigger:
-          "The first browser start, then every four days, and when the user "
-          "turns a list on or asks for an update in Rail settings."
+          "The first browser start, then every four days for the lists and "
+          "every six hours for Rail's rules, and when the user turns a list on "
+          "or asks for an update in Rail settings."
         data: "None."
         destination: OTHER
-        destination_other: "The servers of the filter list authors"
+        destination_other: "The servers of the filter list authors and GitHub"
       }
       policy {
         cookies_allowed: NO
@@ -144,11 +155,40 @@ constexpr net::NetworkTrafficAnnotationTag kTrafficAnnotation =
         policy_exception_justification: "Not implemented."
       })");
 
-base::FilePath ListPath(size_t index) {
+base::FilePath PathFor(size_t source) {
   base::FilePath user_data;
   base::PathService::Get(chrome::DIR_USER_DATA, &user_data);
+  const char* id =
+      source == kRailRules ? kRailRulesId : kFilterLists[source].id;
   return user_data.AppendASCII(kListDirectory)
-      .AppendASCII(base::StrCat({kFilterLists[index].id, ".txt"}));
+      .AppendASCII(base::StrCat({id, ".txt"}));
+}
+
+GURL UrlFor(size_t source) {
+  if (source != kRailRules) {
+    return GURL(kFilterLists[source].url);
+  }
+  const base::CommandLine& command_line =
+      *base::CommandLine::ForCurrentProcess();
+  return GURL(command_line.HasSwitch(kRailRulesUrlSwitch)
+                  ? command_line.GetSwitchValueASCII(kRailRulesUrlSwitch)
+                  : kRailRulesUrl);
+}
+
+std::optional<RailRules> ReadStoredRules() {
+  std::string body;
+  if (!base::ReadFileToStringWithMaxSize(PathFor(kRailRules), &body,
+                                         kMaxListBytes)) {
+    return std::nullopt;
+  }
+  return OpenSignedRules(body);
+}
+
+RailRules NewestRules() {
+  RailRules built_in = built_in_rules();
+  std::optional<RailRules> stored = ReadStoredRules();
+  return stored && stored->version > built_in.version ? *std::move(stored)
+                                                      : built_in;
 }
 
 std::set<std::string> BrowserLanguages() {
@@ -197,6 +237,28 @@ bool IsUsableList(std::string_view body) {
          std::ranges::any_of(kListHeaders, [body](std::string_view header) {
            return body.starts_with(header);
          });
+}
+
+bool IsUsable(size_t source, std::string_view body) {
+  if (source != kRailRules) {
+    return IsUsableList(body);
+  }
+  const std::optional<RailRules> rules = OpenSignedRules(body);
+  const std::optional<RailRules> stored = ReadStoredRules();
+  return rules && (!stored || rules->version >= stored->version);
+}
+
+bool IsFresh(size_t source) {
+  base::File::Info info;
+  if (!base::GetFileInfo(PathFor(source), &info)) {
+    return false;
+  }
+  const base::TimeDelta age =
+      (base::Time::Now() - info.last_modified).magnitude();
+  return source == kRailRules
+             ? age <= kRailRulesLifetime && ReadStoredRules().has_value()
+             : age <= kListLifetime &&
+                   info.size >= static_cast<int64_t>(kMinListBytes);
 }
 
 std::string_view FilterTypeFor(int resource_type) {
@@ -311,7 +373,7 @@ void ContentBlocker::UpdateNow() {
     return;
   }
   refreshing_ = true;
-  Download(EnabledLists());
+  Download(EnabledSources());
 }
 
 std::vector<std::string> ContentBlocker::GetAllowedSites() const {
@@ -382,16 +444,22 @@ void ContentBlocker::RunWhenReady(base::OnceClosure callback) {
   ready_callbacks_.push_back(std::move(callback));
 }
 
-bool ContentBlocker::ShouldBlock(const network::ResourceRequest& request,
-                                 const url::Origin& source) const {
-  return engine_ && engine_->ShouldBlock(request.url, source,
-                                         FilterTypeFor(request.resource_type),
-                                         request.method);
+BlockingDecision ContentBlocker::Check(const network::ResourceRequest& request,
+                                       const url::Origin& source) const {
+  return engine_ ? engine_->Check(request.url, source,
+                                  FilterTypeFor(request.resource_type),
+                                  request.method)
+                 : BlockingDecision();
 }
 
 bool ContentBlocker::ShouldBlockSocket(const GURL& url,
                                        const url::Origin& source) const {
-  return engine_ && engine_->ShouldBlock(url, source, "websocket", "GET");
+  return engine_ && engine_->Check(url, source, "websocket", "GET").blocked;
+}
+
+bool ContentBlocker::ShouldBlockPopup(const GURL& url,
+                                      const url::Origin& source) const {
+  return engine_ && engine_->BlocksPopup(url, source);
 }
 
 PageRules ContentBlocker::GetPageRules(const GURL& url) const {
@@ -411,7 +479,7 @@ ContentBlocker::LoadedEngine ContentBlocker::LoadEngine(
   LoadedEngine loaded;
   std::vector<std::string> bodies;
   for (size_t index : lists) {
-    const base::FilePath path = ListPath(index);
+    const base::FilePath path = PathFor(index);
     base::File::Info info;
     std::string body;
     if (!base::GetFileInfo(path, &info) ||
@@ -425,29 +493,24 @@ ContentBlocker::LoadedEngine ContentBlocker::LoadEngine(
     bodies.push_back(std::move(body));
   }
   if (!bodies.empty()) {
-    loaded.engine = std::make_unique<FilterEngine>(bodies);
+    loaded.engine = std::make_unique<FilterEngine>(bodies, NewestRules());
   }
   return loaded;
 }
 
-std::vector<size_t> ContentBlocker::FindStaleLists(std::vector<size_t> lists) {
-  const base::Time now = base::Time::Now();
-  std::erase_if(lists, [now](size_t index) {
-    base::File::Info info;
-    return base::GetFileInfo(ListPath(index), &info) &&
-           info.size >= static_cast<int64_t>(kMinListBytes) &&
-           (now - info.last_modified).magnitude() <= kListLifetime;
-  });
-  return lists;
+std::vector<size_t> ContentBlocker::FindStale(std::vector<size_t> sources) {
+  std::erase_if(sources, IsFresh);
+  return sources;
 }
 
-bool ContentBlocker::StoreList(size_t index, const base::FilePath& download) {
-  const base::FilePath path = ListPath(index);
+bool ContentBlocker::Store(size_t source, const base::FilePath& download) {
+  const base::FilePath path = PathFor(source);
   std::string body;
   const bool read =
       base::ReadFileToStringWithMaxSize(download, &body, kMaxListBytes);
   base::DeleteFile(download);
-  return read && IsUsableList(body) && base::CreateDirectory(path.DirName()) &&
+  return read && IsUsable(source, body) &&
+         base::CreateDirectory(path.DirName()) &&
          base::ImportantFileWriter::WriteFileAtomically(path, body);
 }
 
@@ -460,6 +523,12 @@ std::vector<size_t> ContentBlocker::EnabledLists() const {
     }
   }
   return lists;
+}
+
+std::vector<size_t> ContentBlocker::EnabledSources() const {
+  std::vector<size_t> sources = EnabledLists();
+  sources.push_back(kRailRules);
+  return sources;
 }
 
 void ContentBlocker::Start() {
@@ -505,14 +574,13 @@ void ContentBlocker::Refresh() {
   }
   refreshing_ = true;
   file_runner_->PostTaskAndReplyWithResult(
-      FROM_HERE,
-      base::BindOnce(&ContentBlocker::FindStaleLists, EnabledLists()),
+      FROM_HERE, base::BindOnce(&ContentBlocker::FindStale, EnabledSources()),
       base::BindOnce(&ContentBlocker::Download, weak_factory_.GetWeakPtr()));
 }
 
-void ContentBlocker::Download(std::vector<size_t> lists) {
-  std::ranges::reverse(lists);
-  pending_downloads_ = std::move(lists);
+void ContentBlocker::Download(std::vector<size_t> sources) {
+  std::ranges::reverse(sources);
+  pending_downloads_ = std::move(sources);
   if (!pending_downloads_.empty()) {
     update_failed_ = false;
     change_callbacks_.Notify();
@@ -530,11 +598,11 @@ void ContentBlocker::DownloadNext() {
     change_callbacks_.Notify();
     return;
   }
-  const size_t index = pending_downloads_.back();
+  const size_t source = pending_downloads_.back();
   pending_downloads_.pop_back();
 
   auto request = std::make_unique<network::ResourceRequest>();
-  request->url = GURL(kFilterLists[index].url);
+  request->url = UrlFor(source);
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   loader_ =
       network::SimpleURLLoader::Create(std::move(request), kTrafficAnnotation);
@@ -542,11 +610,11 @@ void ContentBlocker::DownloadNext() {
   loader_->DownloadToTempFile(
       g_browser_process->shared_url_loader_factory().get(),
       base::BindOnce(&ContentBlocker::OnDownloaded, weak_factory_.GetWeakPtr(),
-                     index),
+                     source),
       kMaxListBytes);
 }
 
-void ContentBlocker::OnDownloaded(size_t index, base::FilePath download) {
+void ContentBlocker::OnDownloaded(size_t source, base::FilePath download) {
   if (download.empty()) {
     update_failed_ = true;
     DownloadNext();
@@ -554,7 +622,7 @@ void ContentBlocker::OnDownloaded(size_t index, base::FilePath download) {
   }
   file_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
-      base::BindOnce(&ContentBlocker::StoreList, index, std::move(download)),
+      base::BindOnce(&ContentBlocker::Store, source, std::move(download)),
       base::BindOnce(&ContentBlocker::OnStored, weak_factory_.GetWeakPtr()));
 }
 
