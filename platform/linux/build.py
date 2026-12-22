@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'build' / 'src'
 PLATFORM = ROOT / 'platform' / 'linux'
 sys.path.insert(0, str(ROOT))
-from build import _copy_branding, _install_ublock_origin, _link_overlay, _snapshot_ninja_state
+from build import _copy_branding, _link_overlay, _remove_bundled_extensions, _snapshot_ninja_state
 sys.path.pop(0)
 
 
@@ -105,7 +105,7 @@ def main():
         if args.regenerate or not (output / 'build.ninja').is_file():
             run(gn, 'gen', output, '--fail-on-unused-args',
                 '--script-executable=' + str(python.absolute()), env=env)
-        _install_ublock_origin(SOURCE, ROOT / 'build' / 'download_cache', Path('out') / output_name)
+        _remove_bundled_extensions(output)
         targets = args.target or ['chrome']
         run(ninja, '-C', output, '-j', args.jobs, *targets, env=env)
         _snapshot_ninja_state(output, ROOT / 'build' / 'ninja-state' / output_name)

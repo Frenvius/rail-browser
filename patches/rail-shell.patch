@@ -11561,7 +11561,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
 +    "rail/rail_arc_writer.h",
 +    "rail/rail_automation_painting.h",
 +    "rail/rail_browser_automation.h",
-+    "rail/rail_bundled_extensions.h",
++    "rail/rail_ublock_migration.h",
 +    "rail/rail_import.h",
 +    "rail/rail_import_bookmarks.h",
 +    "rail/rail_import_mojo.h",
@@ -11632,7 +11632,7 @@ diff --git a/chrome/browser/ui/webui_browser/BUILD.gn b/chrome/browser/ui/webui_
 +    "rail/rail_arc_writer.cc",
 +    "rail/rail_automation_painting.cc",
 +    "rail/rail_browser_automation.cc",
-+    "rail/rail_bundled_extensions.cc",
++    "rail/rail_ublock_migration.cc",
 +    "rail/rail_import.cc",
 +    "rail/rail_import_bookmarks.cc",
 +    "rail/rail_import_mojo.cc",
@@ -13608,7 +13608,7 @@ diff --git a/chrome/browser/ui/webui_browser/webui_browser_window.cc b/chrome/br
  #include "chrome/browser/ui/webui/webui_toolbar/webui_toolbar_extensions_container.h"
  #include "chrome/browser/ui/webui_browser/browser_elements_webui_browser.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_accelerators.h"
-+#include "chrome/browser/ui/webui_browser/rail/rail_bundled_extensions.h"
++#include "chrome/browser/ui/webui_browser/rail/rail_ublock_migration.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_command_bubble.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_mini_window.h"
 +#include "chrome/browser/ui/webui_browser/rail/rail_import_window.h"
@@ -13664,13 +13664,11 @@ diff --git a/chrome/browser/ui/webui_browser/webui_browser_window.cc b/chrome/br
  
   private:
    raw_ptr<WebUIBrowserWindow> browser_window_;
-@@ -149,6 +175,10 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
+@@ -149,6 +175,8 @@ WebUIBrowserWindow::WebUIBrowserWindow(BrowserWindowInterface* browser)
      CHECK(is_development_build || is_canary_or_test_build);
    }
- 
-+#if BUILDFLAG(IS_MAC)
-+  rail::EnsureBundledExtensions(browser_->GetProfile());
-+#endif
+
++  rail::ReplaceBundledUblock(browser_->GetProfile());
 +
    location_bar_ = std::make_unique<WebUIStubLocationBar>(this);
    web_contents_delegate_ =

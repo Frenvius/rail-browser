@@ -96,6 +96,7 @@ beforeAll(async () => {
     chrome, '--headless=new', `--user-data-dir=${profile}`,
     `--remote-debugging-port=${port}`, '--no-first-run',
     '--disable-background-timer-throttling',
+    '--disable-features=RailContentBlocker',
   ], {stdout: 'ignore', stderr: 'ignore'});
   let address = '';
   for (let tries = 0; !address && tries < 100; tries++) {

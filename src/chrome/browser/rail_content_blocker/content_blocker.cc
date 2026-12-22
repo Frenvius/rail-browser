@@ -40,7 +40,7 @@
 
 namespace rail {
 
-BASE_FEATURE(kRailContentBlocker, base::FEATURE_DISABLED_BY_DEFAULT);
+BASE_FEATURE(kRailContentBlocker, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
@@ -50,13 +50,17 @@ struct FilterList {
   const char* source;
   const char* url;
   std::string_view languages;
+  const char* fallback_url = nullptr;
 };
 
 constexpr auto kFilterLists = std::to_array<FilterList>({
     {"ads", "Ads", "EasyList and AdGuard Base",
-     "https://filters.adtidy.org/extension/ublock/filters/2.txt", ""},
+     "https://raw.githubusercontent.com/AdguardTeam/FiltersRegistry/master/"
+     "platforms/extension/ublock/filters/2.txt",
+     "", "https://filters.adtidy.org/extension/ublock/filters/2.txt"},
     {"easyprivacy", "Trackers", "EasyPrivacy",
-     "https://easylist.to/easylist/easyprivacy.txt", ""},
+     "https://easylist.to/easylist/easyprivacy.txt", "",
+     "https://easylist-downloads.adblockplus.org/easyprivacy.txt"},
     {"arabic", "Arabic", "Liste AR",
      "https://easylist-downloads.adblockplus.org/Liste_AR.txt", "ar"},
     {"bulgarian", "Bulgarian", "Bulgarian list",
@@ -173,6 +177,13 @@ GURL UrlFor(size_t source) {
   return GURL(command_line.HasSwitch(kRailRulesUrlSwitch)
                   ? command_line.GetSwitchValueASCII(kRailRulesUrlSwitch)
                   : kRailRulesUrl);
+}
+
+GURL FallbackUrlFor(size_t source) {
+  if (source == kRailRules || !kFilterLists[source].fallback_url) {
+    return GURL();
+  }
+  return GURL(kFilterLists[source].fallback_url);
 }
 
 std::optional<RailRules> ReadStoredRules() {
@@ -492,6 +503,7 @@ ContentBlocker::LoadedEngine ContentBlocker::LoadEngine(
                          : std::min(loaded.updated, info.last_modified);
     bodies.push_back(std::move(body));
   }
+  loaded.complete = bodies.size() == lists.size();
   if (!bodies.empty()) {
     loaded.engine = std::make_unique<FilterEngine>(bodies, NewestRules());
   }
@@ -553,6 +565,7 @@ void ContentBlocker::OnEngineLoaded(LoadedEngine loaded) {
   if (loaded.engine || EnabledLists().empty()) {
     engine_ = std::move(loaded.engine);
     last_updated_ = loaded.updated;
+    has_every_list_ = loaded.complete;
   }
   ready_ = true;
   for (base::OnceClosure& callback : std::exchange(ready_callbacks_, {})) {
@@ -600,9 +613,12 @@ void ContentBlocker::DownloadNext() {
   }
   const size_t source = pending_downloads_.back();
   pending_downloads_.pop_back();
+  StartDownload(source, UrlFor(source));
+}
 
+void ContentBlocker::StartDownload(size_t source, const GURL& url) {
   auto request = std::make_unique<network::ResourceRequest>();
-  request->url = UrlFor(source);
+  request->url = url;
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   loader_ =
       network::SimpleURLLoader::Create(std::move(request), kTrafficAnnotation);
@@ -610,28 +626,40 @@ void ContentBlocker::DownloadNext() {
   loader_->DownloadToTempFile(
       g_browser_process->shared_url_loader_factory().get(),
       base::BindOnce(&ContentBlocker::OnDownloaded, weak_factory_.GetWeakPtr(),
-                     source),
+                     source, url),
       kMaxListBytes);
 }
 
-void ContentBlocker::OnDownloaded(size_t source, base::FilePath download) {
+void ContentBlocker::OnDownloaded(size_t source,
+                                  const GURL& url,
+                                  base::FilePath download) {
   if (download.empty()) {
-    update_failed_ = true;
-    DownloadNext();
+    OnDownloadFailed(source, url);
     return;
   }
   file_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&ContentBlocker::Store, source, std::move(download)),
-      base::BindOnce(&ContentBlocker::OnStored, weak_factory_.GetWeakPtr()));
+      base::BindOnce(&ContentBlocker::OnStored, weak_factory_.GetWeakPtr(),
+                     source, url));
 }
 
-void ContentBlocker::OnStored(bool stored) {
-  if (stored) {
-    Reload();
-  } else {
-    update_failed_ = true;
+void ContentBlocker::OnStored(size_t source, const GURL& url, bool stored) {
+  if (!stored) {
+    OnDownloadFailed(source, url);
+    return;
   }
+  Reload();
+  DownloadNext();
+}
+
+void ContentBlocker::OnDownloadFailed(size_t source, const GURL& url) {
+  const GURL fallback = FallbackUrlFor(source);
+  if (fallback.is_valid() && url != fallback) {
+    StartDownload(source, fallback);
+    return;
+  }
+  update_failed_ = true;
   DownloadNext();
 }
 

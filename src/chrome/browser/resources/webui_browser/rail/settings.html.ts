@@ -697,26 +697,6 @@ ${this.section_ === 'about' ? html`
   <div class="group">
     <div class="item credit">
       <div class="rowtext">
-        <span class="cardtitle">uBlock Origin 1.74.0</span>
-        <span class="cardhint">
-          Raymond Hill &amp; contributors · GNU GPL, version 3
-        </span>
-        <p class="credittext">
-          Preinstalled and removable from
-          <a href="chrome://extensions" @click="${this.onLinkClick_}">
-            chrome://extensions</a>.
-          Shipped unmodified, with its license text inside. The source for this
-          version is <code>uBlock-1.74.0-source.tar.gz</code> on the
-          <a href="https://github.com/Frenvius/rail-browser/releases"
-              @click="${this.onLinkClick_}">Rail release page</a>.
-          Upstream:
-          <a href="https://github.com/gorhill/uBlock"
-              @click="${this.onLinkClick_}">github.com/gorhill/uBlock</a>.
-        </p>
-      </div>
-    </div>
-    <div class="item credit">
-      <div class="rowtext">
         <span class="cardtitle">adblock-rust 0.13.11</span>
         <span class="cardhint">
           Brave Software &amp; contributors · Mozilla Public License 2.0

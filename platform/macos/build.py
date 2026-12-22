@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / 'build' / 'src'
 RUST_SDK = Path('/Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk')
 sys.path.insert(0, str(ROOT))
-from build import _copy_branding, _install_ublock_origin, _link_overlay
+from build import _copy_branding, _link_overlay, _remove_bundled_extensions
 
 
 def run(*command, env):
@@ -125,9 +125,7 @@ def main():
                 '--script-executable=' + str(python.resolve()), env=env)
         run(ninja, '-C', output, '-j', args.jobs, *(args.target or ['chrome']), env=env)
         if args.target is None or 'chrome' in args.target:
-            _install_ublock_origin(
-                SOURCE, ROOT / 'build' / 'download_cache',
-                Path(f'out/{output.name}/Rail.app/Contents/MacOS'))
+            _remove_bundled_extensions(output / 'Rail.app' / 'Contents' / 'MacOS')
 
 
 if __name__ == '__main__':

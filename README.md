@@ -62,7 +62,7 @@ Native Views window (Win32 / Cocoa)
 | **Site-colored top bar** | The thin bar above the page takes the page's own color. |
 | **Site panel** | Permissions, extensions and the link for the current site, behind the address. |
 | **Mini window** | Links opened from other apps land in a small window first and become a tab only if you want. |
-| **Content blocking** | uBlock Origin ships preinstalled. |
+| **Content blocking** | Built in, native, and on from the first launch. |
 | **Windows native** | Mica and acrylic backdrops, system-style window controls. |
 | **macOS native** | Command-key shortcuts, the macOS app menu, Keychain-backed import and the system share sheet. |
 
@@ -138,8 +138,8 @@ is visible and yours to change:
 - Google is available in the search engine list, and search suggestions are on,
   so what you type in the command bar goes to the search engine you picked.
 - Extensions install from the Chrome Web Store.
-- uBlock Origin ships preinstalled and blocks ads and trackers from the first
-  launch.
+- Ads and trackers are blocked by a native blocker, on from the first launch.
+  An ad blocker extension you install yourself still works in its place.
 - Tidy, which groups tabs with an AI model, is bring-your-own-key (BYOK): it
   stays off until you add your own OpenRouter API key, which is stored
   encrypted in your profile, and only then sends tab titles and site domains to
@@ -202,4 +202,4 @@ entire build cache and costs a full rebuild.
 
 Rail's build system is derived from `ungoogled-chromium-windows` and depends on
 `ungoogled-chromium`. See `NOTICE.md`. Licensed under the terms in `LICENSE`.
-uBlock Origin is distributed under GPLv3; see `THIRD_PARTY.md`.
+Other bundled software is listed in `THIRD_PARTY.md`.

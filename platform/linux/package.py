@@ -52,7 +52,6 @@ def stage_payload(output, target):
     (target / 'locales').mkdir()
     for pak in sorted((output / 'locales').glob('*.pak')):
         shutil.copy2(pak, target / 'locales' / pak.name)
-    shutil.copytree(output / 'default_apps', target / 'default_apps')
     shutil.copy2(PLATFORM / 'rail', target / 'rail')
     (target / 'rail').chmod(0o755)
     shutil.copy2(PLATFORM / 'rail.desktop', target / 'rail.desktop')

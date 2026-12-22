@@ -17,19 +17,13 @@ class PackageTest(unittest.TestCase):
             signer = output / 'Rail Packaging' / 'sign_chrome.py'
             signer.parent.mkdir(parents=True)
             signer.touch()
-            bundled = output / 'Rail.app' / 'Contents' / 'MacOS' / 'default_apps'
-            bundled.mkdir(parents=True)
-            (bundled / 'uBlock.crx').write_bytes(b'crx')
-            (output / 'Rail.app' / 'Contents' / 'Resources').mkdir()
+            (output / 'Rail.app' / 'Contents' / 'Resources').mkdir(parents=True)
             (output / 'Rail.app' / 'Contents' / 'Info.plist').write_bytes(
                 plistlib.dumps({'CFBundleIconFile': 'app.icns',
                                 'CFBundleIconName': 'AppIcon'}))
             icon = root / 'branding' / 'chrome' / 'app' / 'theme' / 'chromium' / 'mac' / 'app.icns'
             icon.parent.mkdir(parents=True)
             icon.write_bytes(b'rail-icon')
-            source = root / 'build' / 'download_cache' / f'uBlock-{package._UBLOCK_VERSION}.tar.gz'
-            source.parent.mkdir(parents=True)
-            source.write_bytes(b'source')
             instructions = root / 'platform' / 'macos' / 'INSTALL.txt'
             instructions.parent.mkdir(parents=True)
             instructions.write_text('Open Anyway', encoding='utf-8')
@@ -56,10 +50,6 @@ class PackageTest(unittest.TestCase):
                                        'Info.plist').read_bytes())
                 self.assertEqual(info['CFBundleIconFile'], 'app.icns')
                 self.assertNotIn('CFBundleIconName', info)
-                moved = staged / 'Rail.app' / 'Contents' / 'MacOS' / 'default_apps'
-                self.assertTrue(moved.is_symlink())
-                self.assertEqual(moved.readlink(), Path('../Resources/default_apps'))
-                self.assertEqual((moved.parent / moved.readlink() / 'uBlock.crx').read_bytes(), b'crx')
                 destination = Path(command[command.index('--output') + 1])
                 (destination / 'stable' / 'Rail.app').mkdir(parents=True)
 

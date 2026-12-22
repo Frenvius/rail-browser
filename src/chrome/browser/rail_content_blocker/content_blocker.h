@@ -66,6 +66,7 @@ class ContentBlocker {
   bool updating() const { return refreshing_; }
   bool update_failed() const { return update_failed_; }
   base::Time last_updated() const { return last_updated_; }
+  bool has_every_list() const { return has_every_list_; }
   void UpdateNow();
 
   std::vector<std::string> GetAllowedSites() const;
@@ -97,6 +98,7 @@ class ContentBlocker {
   struct LoadedEngine {
     std::unique_ptr<FilterEngine> engine;
     base::Time updated;
+    bool complete = false;
   };
 
   ContentBlocker();
@@ -114,14 +116,17 @@ class ContentBlocker {
   void Refresh();
   void Download(std::vector<size_t> sources);
   void DownloadNext();
-  void OnDownloaded(size_t source, base::FilePath download);
-  void OnStored(bool stored);
+  void StartDownload(size_t source, const GURL& url);
+  void OnDownloaded(size_t source, const GURL& url, base::FilePath download);
+  void OnStored(size_t source, const GURL& url, bool stored);
+  void OnDownloadFailed(size_t source, const GURL& url);
 
   bool started_ = false;
   bool ready_ = false;
   bool refreshing_ = false;
   bool refresh_requested_ = false;
   bool update_failed_ = false;
+  bool has_every_list_ = false;
   base::Time last_updated_;
   std::unique_ptr<FilterEngine> engine_;
   std::set<std::string, std::less<>> session_sites_;

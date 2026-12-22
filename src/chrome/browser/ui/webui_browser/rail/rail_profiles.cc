@@ -27,8 +27,8 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/webui_browser/rail/rail_bundled_extensions.h"
 #include "chrome/browser/ui/webui_browser/rail/rail_mini_window.h"
+#include "chrome/browser/ui/webui_browser/rail/rail_ublock_migration.h"
 #include "chrome/common/pref_names.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/prefs/pref_service.h"
@@ -193,7 +193,7 @@ void OnFallbackToShell(base::WeakPtr<BrowserWindowInterface> browser,
     profile = browser->GetProfile();
   }
   if (profile) {
-    EnsureBundledExtensions(profile);
+    ReplaceBundledUblock(profile);
   }
   std::move(callback).Run(profile);
 }
@@ -203,7 +203,7 @@ void OnProfileCreated(ProfileCreatedCallback callback, Profile* profile) {
     if (PrefService* local_state = g_browser_process->local_state()) {
       local_state->SetBoolean(prefs::kBrowserShowProfilePickerOnStartup, false);
     }
-    EnsureBundledExtensions(profile);
+    ReplaceBundledUblock(profile);
   }
   std::move(callback).Run(EntryForProfile(profile));
 }
@@ -282,7 +282,7 @@ void ResolveProfile(BrowserWindowInterface* browser,
   }
 
   if (Profile* loaded = manager->GetProfileByPath(path)) {
-    EnsureBundledExtensions(loaded);
+    ReplaceBundledUblock(loaded);
     std::move(callback).Run(loaded);
     return;
   }

@@ -13,7 +13,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from build import _UBLOCK_VERSION
 
 OUTPUT = ROOT / 'build' / 'src' / 'out' / 'RailRelease'
 SPARKLE_NAMESPACE = 'http://www.andymatuschak.org/xml-namespaces/sparkle'
@@ -56,9 +55,6 @@ def main():
     signer = OUTPUT / 'Rail Packaging' / 'sign_chrome.py'
     if not signer.is_file():
         parser.error('build chrome and chrome/installer/mac:mac first')
-    source = ROOT / 'build' / 'download_cache' / f'uBlock-{_UBLOCK_VERSION}.tar.gz'
-    if not source.is_file():
-        parser.error(f'missing {source}')
     assets = ROOT / 'build' / 'release' / 'mac' / args.version
     assets.mkdir(parents=True, exist_ok=True)
 
@@ -76,9 +72,6 @@ def main():
         info.pop('CFBundleIconName', None)
         with info_path.open('wb') as file:
             plistlib.dump(info, file)
-        bundled = staged / 'Rail.app' / 'Contents' / 'MacOS' / 'default_apps'
-        bundled.rename(staged / 'Rail.app' / 'Contents' / 'Resources' / 'default_apps')
-        bundled.symlink_to('../Resources/default_apps', target_is_directory=True)
         signed = Path(tmp) / 'signed'
         subprocess.run([
             str(ROOT / '.venv' / 'bin' / 'python'), str(signer),
@@ -106,7 +99,6 @@ def main():
 
     feed = assets / 'macos-appcast.xml'
     feed.write_bytes(build_appcast(args.version, args.repository, dmg))
-    shutil.copy2(source, assets / f'uBlock-{_UBLOCK_VERSION}-source.tar.gz')
     instructions = assets / 'INSTALL-macOS.txt'
     shutil.copy2(ROOT / 'platform' / 'macos' / 'INSTALL.txt', instructions)
     files = [dmg, feed, instructions]

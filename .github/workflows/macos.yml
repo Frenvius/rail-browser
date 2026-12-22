@@ -143,10 +143,6 @@ jobs:
           test -f "$RAIL_ASSETS/INSTALL-macOS.txt"
           test -f "$RAIL_ASSETS/SHA256SUMS-macos"
           gh release view "v$RAIL_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null
-          source_archive=("$RAIL_ASSETS"/uBlock-*-source.tar.gz)
-          test -f "${source_archive[0]}"
-          gh release view "v$RAIL_VERSION" --repo "$GITHUB_REPOSITORY" \
-            --json assets --jq '.assets[].name' | grep -qx "$(basename "${source_archive[0]}")"
           gh release upload "v$RAIL_VERSION" \
             "$RAIL_ASSETS/Rail-$RAIL_VERSION-macos-arm64.dmg" \
             "$RAIL_ASSETS/macos-appcast.xml" \
