@@ -46,6 +46,10 @@ describe('mergeWindows', () => {
       {targetId: '', space: 'home-id'},
       {targetId: 'C', space: 'gone-id'},
     ],
+    sleeping: [
+      {key: 'k1', space: 'home-id', title: 'Mail', url: 'https://mail.example/'},
+      {key: 'k2', space: 'gone-id', title: 'Lost', url: 'https://example.net/'},
+    ],
   };
   const second: ShellState = {
     spaces: [
@@ -53,7 +57,17 @@ describe('mergeWindows', () => {
       {id: 'home-id', name: 'Home', profile: 'Second', active: true, dormant: 1},
     ],
     tabs: [{targetId: 'D', space: 'work-id'}],
+    sleeping: [
+      {key: 'k1', space: 'home-id', title: 'Mail', url: 'https://mail.example/'},
+      {key: 'k3', space: 'work-id', title: 'Docs', url: 'https://docs.example/'},
+    ],
   };
+
+  test('lists each sleeping tab once with its space', () => {
+    const {sleeping} = mergeWindows([first, second]);
+    expect(sleeping.map(({key, space}) => [key, space.name]))
+        .toEqual([['k1', 'Home'], ['k3', 'Work']]);
+  });
 
   test('counts loaded and sleeping tabs across windows', () => {
     const {spaces} = mergeWindows([first, second]);
@@ -114,8 +128,8 @@ describe('formatSpaces', () => {
       '## Spaces',
       'work-id: Work [active] profile=Default tabs=2 sleeping=0',
       'home-id: Home profile=Second tabs=1 sleeping=3',
-      'Sleeping tabs are not loaded. They are missing from list_pages ' +
-          'until they are opened in the browser.',
+      'Sleeping tabs are not loaded. list_pages shows them apart, and using ' +
+          'one loads it.',
     ].join('\n'));
   });
 

@@ -46,6 +46,7 @@ const ReopenHistory = load('pinned_tabs', 'ReopenHistory');
 const SplitViews = load('split_views', 'SplitViews');
 const nativeTabMoves = load('tab_drag', 'nativeTabMoves');
 const favoriteSlot = load('favorites', 'favoriteSlot');
+const TabSleep = load('tab_sleep', 'TabSleep');
 const TabDrag = load('tab_drag', 'TabDrag', false, {
   FavoriteDropPreview: load('favorites', 'FavoriteDropPreview'),
 });
@@ -1899,4 +1900,59 @@ test('a split holding a new tab page stays local until it navigates', () => {
   expect(splits.stored()).toHaveLength(1);
   splits.restore([]);
   expect(splits.layoutFor('tab-a')).toBeNull();
+});
+
+const MINUTE = 60 * 1000;
+
+const sleeper = (idle: Record<string, number>, memory: number[]) => {
+  const awake = new Set(Object.keys(idle));
+  const slept: string[] = [];
+  const sleep = new TabSleep({
+    candidates: () => [...awake].map(id => ({id, url: `https://${id}.test/`})),
+    sleep: async (id: string) => {
+      awake.delete(id);
+      slept.push(id);
+    },
+    memoryUse: async () => memory.length > 1 ? memory.shift()! : memory[0]!,
+  });
+  const age = () => {
+    for (const [id, minutes] of Object.entries(idle)) {
+      sleep.seen_.set(id, Date.now() - minutes * MINUTE);
+    }
+  };
+  return {sleep, slept, age};
+};
+
+test('over the memory limit the longest idle tabs sleep until it fits', async () => {
+  const {sleep, slept, age} = sleeper(
+      {recent: 2, older: 12, oldest: 20, old: 8}, [5000, 4500, 4000]);
+  sleep.setPolicy(30, [], 4);
+  age();
+  await sleep.tick_();
+  expect(slept).toEqual(['oldest', 'older']);
+}, 10000);
+
+test('the memory limit spares recent tabs and exceptions', async () => {
+  const {sleep, slept, age} = sleeper({recent: 2, kept: 20, old: 8}, [9000]);
+  sleep.setPolicy(0, ['kept.test'], 4);
+  age();
+  await sleep.tick_();
+  expect(slept).toEqual(['old']);
+}, 10000);
+
+test('without a memory limit only the idle time puts tabs to sleep', async () => {
+  const {sleep, slept, age} = sleeper({idle: 40, old: 20}, [9000]);
+  sleep.setPolicy(30, [], 0);
+  age();
+  await sleep.tick_();
+  expect(slept).toEqual(['idle']);
+});
+
+test('turning sleep back on starts every idle clock again', async () => {
+  const {sleep, slept, age} = sleeper({idle: 40}, [0]);
+  sleep.setPolicy(0, [], 0);
+  age();
+  sleep.setPolicy(30, [], 0);
+  await sleep.tick_();
+  expect(slept).toEqual([]);
 });

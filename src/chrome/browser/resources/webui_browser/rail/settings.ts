@@ -105,6 +105,7 @@ export class RailSettingsElement extends CrLitElement {
       reopenMiniWindows_: {type: Boolean, state: true},
       trailDepth_: {type: Number, state: true},
       sleepMinutes_: {type: Number, state: true},
+      memoryLimitGb_: {type: Number, state: true},
       sleepSites_: {type: Array, state: true},
       archiveHours_: {type: Object, state: true},
       contentBlocker_: {type: Object, state: true},
@@ -164,6 +165,7 @@ export class RailSettingsElement extends CrLitElement {
   protected accessor reopenMiniWindows_ = false;
   protected accessor trailDepth_ = 1;
   protected accessor sleepMinutes_ = 30;
+  protected accessor memoryLimitGb_ = 0;
   protected accessor sleepSites_: string[] = [];
   protected accessor archiveHours_: ArchiveHours = {};
   protected accessor contentBlocker_: ContentBlockerState|null = null;
@@ -225,6 +227,15 @@ export class RailSettingsElement extends CrLitElement {
     {minutes: 60, label: '1 hour'},
     {minutes: 120, label: '2 hours'},
     {minutes: 360, label: '6 hours'},
+  ];
+  protected readonly memoryLimitChoices_ = [
+    {gigabytes: 0, label: 'Off'},
+    {gigabytes: 4, label: '4 GB'},
+    {gigabytes: 6, label: '6 GB'},
+    {gigabytes: 8, label: '8 GB'},
+    {gigabytes: 12, label: '12 GB'},
+    {gigabytes: 16, label: '16 GB'},
+    {gigabytes: 24, label: '24 GB'},
   ];
   protected readonly archiveChoices_ = [
     {hours: 0, label: 'Never'},
@@ -290,6 +301,7 @@ export class RailSettingsElement extends CrLitElement {
     this.sleepMinutes_ = sleep.minutes;
     this.sleepSites_ = sleep.exceptions;
     this.archiveHours_ = sleep.archiveHours;
+    this.memoryLimitGb_ = sleep.memoryLimitGb;
     const versions = await handler.getVersions();
     this.railVersion_ = versions.rail;
     this.chromiumVersion_ = versions.chromium;
@@ -463,6 +475,12 @@ export class RailSettingsElement extends CrLitElement {
     const minutes = Number((e.target as HTMLSelectElement).value);
     browserProxyFactory.getInstance().handler.setTabSleepMinutes(minutes);
     this.sleepMinutes_ = minutes;
+  }
+
+  protected onMemoryLimitChange_(e: Event) {
+    const gigabytes = Number((e.target as HTMLSelectElement).value);
+    browserProxyFactory.getInstance().handler.setMemoryLimit(gigabytes);
+    this.memoryLimitGb_ = gigabytes;
   }
 
   protected profileArchiveHours_(): number {

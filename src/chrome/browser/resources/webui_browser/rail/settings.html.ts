@@ -211,6 +211,22 @@ ${this.section_ === 'tabs' ? html`
     </div>
     <div class="item">
       <div class="rowtext">
+        <span class="cardtitle">Memory limit</span>
+        <span class="cardhint">
+          Above it, tabs idle for 5 minutes sleep early, oldest first
+        </span>
+      </div>
+      <select id="memorylimit" @change="${this.onMemoryLimitChange_}">
+        ${this.memoryLimitChoices_.map(choice => html`
+          <option value="${choice.gigabytes}"
+            ?selected="${choice.gigabytes === this.memoryLimitGb_}">
+            ${choice.label}
+          </option>
+        `)}
+      </select>
+    </div>
+    <div class="item">
+      <div class="rowtext">
         <span class="cardtitle">Never sleep these sites</span>
         <span class="cardhint">Covers the site and its subdomains</span>
       </div>

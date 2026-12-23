@@ -23,6 +23,7 @@ const char kGroupOpenedLinksPref[] = "rail.group_opened_links";
 const char kTrailDepthPref[] = "rail.trail_depth";
 const char kTabSleepMinutesPref[] = "rail.tab_sleep_minutes";
 const char kTabSleepExceptionsPref[] = "rail.tab_sleep_exceptions";
+const char kMemoryLimitPref[] = "rail.memory_limit_gb";
 const char kTabArchiveHoursPref[] = "rail.tab_archive_hours";
 const char kProfileTabArchiveHoursPref[] = "rail.profile_tab_archive_hours";
 
@@ -47,6 +48,7 @@ void RegisterSidebarStateProfilePrefs(
   registry->RegisterIntegerPref(kTrailDepthPref, 1);
   registry->RegisterIntegerPref(kTabSleepMinutesPref, 30);
   registry->RegisterListPref(kTabSleepExceptionsPref);
+  registry->RegisterIntegerPref(kMemoryLimitPref, 0);
   registry->RegisterIntegerPref(kTabArchiveHoursPref, kDefaultTabArchiveHours);
   registry->RegisterDictionaryPref(kProfileTabArchiveHoursPref);
   registry->RegisterDictionaryPref(kImportPref);
@@ -151,6 +153,16 @@ void SetTabSleepExceptions(PrefService* prefs,
     }
   }
   prefs->SetList(kTabSleepExceptionsPref, std::move(list));
+}
+
+int GetMemoryLimitGigabytes(PrefService* prefs) {
+  return prefs ? std::max(prefs->GetInteger(kMemoryLimitPref), 0) : 0;
+}
+
+void SetMemoryLimitGigabytes(PrefService* prefs, int gigabytes) {
+  if (prefs) {
+    prefs->SetInteger(kMemoryLimitPref, std::max(gigabytes, 0));
+  }
 }
 
 base::flat_map<std::string, int32_t> GetTabArchiveHours(PrefService* prefs) {

@@ -282,3 +282,66 @@ test.skipIf(!live)('a split shows both halves and closing one keeps the other',
   state = await until<Panes>(PANES, s => s.visible.length === 1 && !s.layout);
   expect(state).toEqual({active: second, visible: [second], layout: null});
 }, 30000);
+
+const ASLEEP = (id: string) => `return ts.spaces_.isAsleep('${id}');`;
+
+type Attachment = {targetInfo: {type: string, url: string, targetId: string}};
+
+async function automationClient() {
+  const {webSocketDebuggerUrl} =
+      await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
+  const client = new WebSocket(webSocketDebuggerUrl);
+  const attached: string[] = [];
+  const tabTargets = new Map<string, string>();
+  client.onmessage = event => {
+    const {method, params} = JSON.parse(String(event.data)) as
+        {method?: string, params: Attachment};
+    if (params?.targetInfo?.type !== 'tab') {
+      return;
+    }
+    const {url, targetId} = params.targetInfo;
+    if (method === 'Target.targetCreated') {
+      tabTargets.set(url, targetId);
+    } else if (method === 'Target.attachedToTarget') {
+      attached.push(url);
+    }
+  };
+  await new Promise(resolve => client.onopen = resolve);
+  const send = (id: number, method: string, params: object) =>
+      client.send(JSON.stringify({id, method, params}));
+  send(1, 'Target.setDiscoverTargets', {discover: true, filter: [{}]});
+  send(2, 'Target.setAutoAttach', {
+    autoAttach: true,
+    waitForDebuggerOnStart: false,
+    flatten: true,
+    filter: [{type: 'page', exclude: true}, {}],
+  });
+  const attach = (url: string) => send(3, 'Target.attachToTarget',
+      {targetId: tabTargets.get(url), flatten: true});
+  return {client, attached, attach};
+}
+
+test.skipIf(!live)('an automation client wakes only the tab it names',
+    async () => {
+  const url = 'https://example.com/?asleep';
+  const id = await shell<string>(`return await ts.createTab_('${url}');`);
+  await shell(`await ts.createTab_('${HOME}');`);
+  await Bun.sleep(2000);
+  await shell(`await ts.sleepTab_('${id}');`);
+  expect(await until<boolean>(ASLEEP(id), Boolean)).toBe(true);
+  const {client, attached, attach} = await automationClient();
+  await Bun.sleep(3000);
+  expect(attached.length).toBeGreaterThan(0);
+  expect(attached).not.toContain(url);
+  expect(await shell<boolean>(ASLEEP(id))).toBe(true);
+  attach(url);
+  expect(await until<boolean>(ASLEEP(id), asleep => !asleep)).toBe(false);
+  const attachments = () => attached.filter(one => one === url).length;
+  for (let tries = 0; tries < 25 && attachments() < 2; tries++) {
+    await Bun.sleep(200);
+  }
+  expect(attachments()).toBe(2);
+  await shell(`await ts.sleepTab_('${id}');`);
+  expect(await until<boolean>(ASLEEP(id), Boolean)).toBe(true);
+  client.close();
+}, 40000);

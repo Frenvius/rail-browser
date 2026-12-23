@@ -1,8 +1,9 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 
-import {openTab, readWindows, selectSpace, type ShellWindow} from '~/shell';
-import {formatSpaces, hasPageRows, labelPageRows, labelStructuredPages, mergeWindows, resolveSpace, type Space, type SpaceOfPage} from '~/spaces';
-import {logger, type McpPage, type ToolResult, type Upstream} from '~/upstream';
+import {closeTab, openTab, readWindows, selectSpace, type ShellWindow, waitForLoad, wakeTab} from '~/shell';
+import {formatSleepingPages, SleepingIds, sleepingPages} from '~/sleeping';
+import {formatSpaces, hasPageRows, labelPageRows, labelStructuredPages, mergeWindows, resolveSpace, type Space, type SpaceMap} from '~/spaces';
+import {isAllowedUrl, logger, type McpPage, type ToolResult, type Upstream} from '~/upstream';
 
 export type ToolArgs = Record<string, unknown>;
 
@@ -12,9 +13,15 @@ export interface Tool {
   [key: string]: unknown;
 }
 
-export type Route = {answer: ToolResult}|{forward: ToolArgs, only?: Space};
+export interface PageView {
+  only?: Space;
+  sleeping: boolean;
+}
+
+export type Route = {answer: ToolResult}|{forward: ToolArgs, view?: PageView};
 
 const PAGE_LOOKUP_ATTEMPTS = 25;
+const WAKE_LOOKUP_ATTEMPTS = 75;
 const PAGE_LOOKUP_INTERVAL_MS = 200;
 const NAVIGATED = 'Successfully navigated to ';
 
@@ -85,7 +92,21 @@ function selectedPage(upstream: Upstream): McpPage|undefined {
   }
 }
 
+function appendText(result: ToolResult, text: string): ToolResult {
+  const last = result.content.findLastIndex(item => item.text);
+  if (last < 0) {
+    return {...result, content: [...result.content, {type: 'text', text}]};
+  }
+  const content = result.content.map(
+      (item, index) =>
+          index === last ? {...item, text: `${item.text}\n${text}`} : item);
+  return {...result, content};
+}
+
 export class RailTools {
+  private readonly sleepingIds = new SleepingIds();
+  private readonly waking = new Map<string, Promise<McpPage>>();
+
   constructor(private readonly upstream: Upstream) {}
 
   extend(tools: Tool[]): Tool[] {
@@ -109,36 +130,34 @@ export class RailTools {
     if (name === SELECT_SPACE.name) {
       return {answer: await this.selectSpace(spaceQuery(space))};
     }
-    if (space === undefined || !(name in SPACE_PARAMS)) {
-      return {forward: args};
+    const sleeper = this.sleepingIds.keyOf(args.pageId);
+    if (sleeper !== undefined) {
+      return this.routeToSleeper(name, args, sleeper);
     }
-    const query = spaceQuery(space);
-    if (name === 'new_page') {
-      return {answer: await this.openPage(query, rest)};
+    if (name === 'list_pages') {
+      const only = space === undefined ?
+          undefined :
+          this.resolve(await this.windows(), spaceQuery(space));
+      return {forward: rest, view: {only, sleeping: true}};
     }
-    const windows = await this.windows();
-    return {forward: rest, only: this.resolve(windows, query)};
+    if (name === 'new_page' && space !== undefined) {
+      return {answer: await this.openPage(spaceQuery(space), rest)};
+    }
+    return {forward: args};
   }
 
-  async decorate(result: ToolResult, only?: Space): Promise<ToolResult> {
-    if (!result.content.some(item => item.text && hasPageRows(item.text))) {
+  async decorate(
+      result: ToolResult, {only, sleeping}: PageView = {sleeping: false}):
+      Promise<ToolResult> {
+    const listsSleeping = sleeping && !result.isError;
+    if (!listsSleeping &&
+        !result.content.some(item => item.text && hasPageRows(item.text))) {
       return result;
     }
     try {
-      const spaceOfPage = await this.spaceOfPage();
-      const content = result.content.map(
-          item => item.text ?
-              {...item, text: labelPageRows(item.text, spaceOfPage, only)} :
-              item);
-      const pages = result.structuredContent?.pages;
-      if (!Array.isArray(pages)) {
-        return {...result, content};
-      }
-      const structuredContent = {
-        ...result.structuredContent,
-        pages: labelStructuredPages(pages, spaceOfPage, only),
-      };
-      return {...result, content, structuredContent};
+      const map = await this.spaceMap();
+      const labelled = this.labelPages(result, map, only);
+      return listsSleeping ? this.addSleeping(labelled, map, only) : labelled;
     } catch (error) {
       if (only) {
         return failure(error);
@@ -163,13 +182,97 @@ export class RailTools {
     return resolveSpace(spaces, query);
   }
 
-  private async spaceOfPage(): Promise<SpaceOfPage> {
+  private async spaceMap(): Promise<SpaceMap> {
+    const windows = await readWindows(this.upstream.context);
+    return mergeWindows(windows.map(window => window.state));
+  }
+
+  private labelPages(result: ToolResult, map: SpaceMap, only?: Space):
+      ToolResult {
+    const targetOfPage = new Map(
+        this.upstream.context.getPages().map(page => [page.id, page.targetId]));
+    const spaceOfPage = (pageId: number) =>
+        map.spaceOfTarget.get(targetOfPage.get(pageId) ?? '');
+    const content = result.content.map(
+        item => item.text ?
+            {...item, text: labelPageRows(item.text, spaceOfPage, only)} :
+            item);
+    const pages = result.structuredContent?.pages;
+    if (!Array.isArray(pages)) {
+      return {...result, content};
+    }
+    const structuredContent = {
+      ...result.structuredContent,
+      pages: labelStructuredPages(pages, spaceOfPage, only),
+    };
+    return {...result, content, structuredContent};
+  }
+
+  private addSleeping(result: ToolResult, map: SpaceMap, only?: Space):
+      ToolResult {
+    const {categoryExtensions} = this.upstream.args;
+    const tabs = map.sleeping.filter(
+        tab => (!only || tab.space.id === only.id) &&
+            isAllowedUrl(tab.url, {categoryExtensions}));
+    if (!tabs.length) {
+      return result;
+    }
+    const pages = sleepingPages(tabs, this.sleepingIds);
+    const listed = appendText(result, formatSleepingPages(pages));
+    if (!result.structuredContent) {
+      return listed;
+    }
+    const structuredContent = {
+      ...result.structuredContent,
+      sleepingPages: pages,
+    };
+    return {...listed, structuredContent};
+  }
+
+  private async routeToSleeper(name: string, args: ToolArgs, key: string):
+      Promise<Route> {
+    if (name === 'close_page') {
+      const windows = await this.windows();
+      const window = windows.find(
+          ({state}) => state.sleeping.some(tab => tab.key === key));
+      if (window) {
+        return {answer: await this.closeSleeper(window, key)};
+      }
+    }
+    const page = await this.wake(key);
+    return {forward: {...args, pageId: page.id}};
+  }
+
+  private async closeSleeper(window: ShellWindow, key: string):
+      Promise<ToolResult> {
+    if (!await closeTab(this.upstream.context, window, key)) {
+      throw new Error(
+          'This is a pinned tab that is already unloaded. Rail keeps its row.');
+    }
+    return {content: [{type: 'text', text: 'Closed the sleeping page.'}]};
+  }
+
+  private wake(key: string): Promise<McpPage> {
+    const pending = this.waking.get(key);
+    if (pending) {
+      return pending;
+    }
+    const waking =
+        this.loadSleeper(key).finally(() => this.waking.delete(key));
+    this.waking.set(key, waking);
+    return waking;
+  }
+
+  private async loadSleeper(key: string): Promise<McpPage> {
     const {context} = this.upstream;
-    const windows = await readWindows(context);
-    const {spaceOfTarget} = mergeWindows(windows.map(window => window.state));
-    const targetOfPage =
-        new Map(context.getPages().map(page => [page.id, page.targetId]));
-    return pageId => spaceOfTarget.get(targetOfPage.get(pageId) ?? '');
+    const targetId = await wakeTab(context, await this.windows(), key);
+    if (!targetId) {
+      throw new Error(
+          'That sleeping page is gone. Call list_pages to get current pages.');
+    }
+    const page = await this.pageOfTarget(targetId, WAKE_LOOKUP_ATTEMPTS);
+    await waitForLoad(context, targetId);
+    return page;
   }
 
   private async listSpaces(report?: string): Promise<ToolResult> {
@@ -242,9 +345,10 @@ export class RailTools {
     return navigated.isError ? navigated : failure(report);
   }
 
-  private async pageOfTarget(targetId: string): Promise<McpPage> {
+  private async pageOfTarget(
+      targetId: string, attempts = PAGE_LOOKUP_ATTEMPTS): Promise<McpPage> {
     const {server, context} = this.upstream;
-    for (let attempt = 0; attempt < PAGE_LOOKUP_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < attempts; attempt++) {
       await server.callTool('list_pages');
       const page = context.getPages().find(
           candidate => candidate.targetId === targetId);
@@ -253,7 +357,7 @@ export class RailTools {
       }
       await sleep(PAGE_LOOKUP_INTERVAL_MS);
     }
-    throw new Error('The new tab did not show up as a page.');
+    throw new Error('The tab did not show up as a page.');
   }
 
   private async discard(page: McpPage, previous: McpPage|undefined) {

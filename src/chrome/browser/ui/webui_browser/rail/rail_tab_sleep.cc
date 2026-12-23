@@ -10,6 +10,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
@@ -43,17 +44,25 @@ void SizeLikeActiveTab(TabStripModel* model, content::WebContents* contents) {
   }
 }
 
-}
-
-bool SleepTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id) {
+tabs::TabInterface* TabIn(BrowserWindowInterface* browser,
+                          const tabs_api::NodeId& tab_id) {
   if (!browser) {
-    return false;
+    return nullptr;
   }
   std::optional<tabs::TabHandle> handle = tab_id.ToTabHandle();
   tabs::TabInterface* tab = handle ? handle->Get() : nullptr;
-  TabStripModel* model = browser->GetTabStripModel();
-  if (!tab || model->GetIndexOfTab(tab) == TabStripModel::kNoTab ||
-      tab == model->GetActiveTab()) {
+  if (!tab || browser->GetTabStripModel()->GetIndexOfTab(tab) ==
+                  TabStripModel::kNoTab) {
+    return nullptr;
+  }
+  return tab;
+}
+
+}
+
+bool SleepTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id) {
+  tabs::TabInterface* tab = TabIn(browser, tab_id);
+  if (!tab || tab == browser->GetTabStripModel()->GetActiveTab()) {
     return false;
   }
   resource_coordinator::TabLifecycleUnitExternal* lifecycle = LifecycleOf(tab);
@@ -64,6 +73,17 @@ bool SleepTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id) {
     return true;
   }
   return lifecycle->DiscardTab(mojom::LifecycleUnitDiscardReason::PROACTIVE);
+}
+
+void WakeTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id) {
+  tabs::TabInterface* tab = TabIn(browser, tab_id);
+  if (!tab || !IsDiscarded(LifecycleOf(tab))) {
+    return;
+  }
+  content::NavigationController& controller =
+      tab->GetContents()->GetController();
+  controller.SetNeedsReload();
+  controller.LoadIfNecessary();
 }
 
 std::vector<tabs_api::NodeId> SleepingTabs(BrowserWindowInterface* browser) {
@@ -82,8 +102,11 @@ std::vector<tabs_api::NodeId> SleepingTabs(BrowserWindowInterface* browser) {
 }
 
 TabDiscardWatcher::TabDiscardWatcher(BrowserWindowInterface* browser,
-                                     Callback on_discarded)
-    : browser_(browser), on_discarded_(std::move(on_discarded)) {
+                                     Callback on_discarded,
+                                     Callback on_woken)
+    : browser_(browser),
+      on_discarded_(std::move(on_discarded)),
+      on_woken_(std::move(on_woken)) {
   resource_coordinator::GetTabLifecycleUnitSource()->AddLifecycleObserver(this);
 }
 
@@ -95,8 +118,9 @@ TabDiscardWatcher::~TabDiscardWatcher() {
 void TabDiscardWatcher::OnLifecycleUnitStateChanged(
     resource_coordinator::LifecycleUnit* lifecycle_unit,
     resource_coordinator::LifecycleUnitState last_state) {
-  if (lifecycle_unit->GetState() != mojom::LifecycleUnitState::DISCARDED ||
-      last_state == mojom::LifecycleUnitState::DISCARDED) {
+  const bool discarded =
+      lifecycle_unit->GetState() == mojom::LifecycleUnitState::DISCARDED;
+  if (discarded == (last_state == mojom::LifecycleUnitState::DISCARDED)) {
     return;
   }
   resource_coordinator::TabLifecycleUnitExternal* external =
@@ -109,8 +133,14 @@ void TabDiscardWatcher::OnLifecycleUnitStateChanged(
                   TabStripModel::kNoTab) {
     return;
   }
+  const tabs_api::NodeId id =
+      tabs_api::NodeId::FromTabHandle(tab->GetHandle());
+  if (!discarded) {
+    on_woken_.Run(id);
+    return;
+  }
   SizeLikeActiveTab(browser_->GetTabStripModel(), tab->GetContents());
-  on_discarded_.Run(tabs_api::NodeId::FromTabHandle(tab->GetHandle()));
+  on_discarded_.Run(id);
 }
 
 }

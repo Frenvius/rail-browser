@@ -14,13 +14,17 @@ namespace rail {
 
 bool SleepTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id);
 
+void WakeTab(BrowserWindowInterface* browser, const tabs_api::NodeId& tab_id);
+
 std::vector<tabs_api::NodeId> SleepingTabs(BrowserWindowInterface* browser);
 
 class TabDiscardWatcher : public resource_coordinator::LifecycleUnitObserver {
  public:
   using Callback = base::RepeatingCallback<void(const tabs_api::NodeId&)>;
 
-  TabDiscardWatcher(BrowserWindowInterface* browser, Callback on_discarded);
+  TabDiscardWatcher(BrowserWindowInterface* browser,
+                    Callback on_discarded,
+                    Callback on_woken);
   TabDiscardWatcher(const TabDiscardWatcher&) = delete;
   TabDiscardWatcher& operator=(const TabDiscardWatcher&) = delete;
   ~TabDiscardWatcher() override;
@@ -32,6 +36,7 @@ class TabDiscardWatcher : public resource_coordinator::LifecycleUnitObserver {
  private:
   raw_ptr<BrowserWindowInterface> browser_;
   Callback on_discarded_;
+  Callback on_woken_;
 };
 
 }

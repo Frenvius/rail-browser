@@ -99,6 +99,7 @@ class RailSettingsUI : public TopChromeWebUIController,
   void SetTrailDepth(int32_t depth) override;
   void GetTabSleep(GetTabSleepCallback callback) override;
   void SetTabSleepMinutes(int32_t minutes) override;
+  void SetMemoryLimit(int32_t gigabytes) override;
   void SetTabSleepExceptions(
       const std::vector<std::string>& exceptions) override;
   void SetTabArchiveHours(const std::string& id, int32_t hours) override;

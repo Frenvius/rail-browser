@@ -135,11 +135,14 @@ interface PageHandler {
   SetTrailDepth(int32 depth);
 
   GetTabSleep() => (int32 minutes, array<string> exceptions,
-                    map<string, int32> archive_hours);
+                    map<string, int32> archive_hours,
+                    int32 memory_limit_gb);
 
   SetTabSleepMinutes(int32 minutes);
 
   SetTabSleepExceptions(array<string> exceptions);
+
+  SetMemoryLimit(int32 gigabytes);
 
   SetTabArchiveHours(string id, int32 hours);
 

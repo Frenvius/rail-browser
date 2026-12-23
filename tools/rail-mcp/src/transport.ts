@@ -1,5 +1,4 @@
-import type {Space} from '~/spaces';
-import {failure, type RailTools, type Tool, type ToolArgs} from '~/tools';
+import {failure, type PageView, type RailTools, type Tool, type ToolArgs} from '~/tools';
 import type {ToolResult} from '~/upstream';
 
 type RequestId = number|string;
@@ -28,7 +27,7 @@ export class RailTransport implements Transport {
   onerror?: Transport['onerror'];
 
   private readonly toolLists = new Set<RequestId>();
-  private readonly pageFilters = new Map<RequestId, Space>();
+  private readonly pageViews = new Map<RequestId, PageView>();
 
   constructor(
       private readonly inner: Transport, private readonly tools: RailTools) {}
@@ -66,8 +65,8 @@ export class RailTransport implements Transport {
         await this.reply(id, await this.tools.decorate(route.answer));
         return;
       }
-      if (route.only) {
-        this.pageFilters.set(id, route.only);
+      if (route.view) {
+        this.pageViews.set(id, route.view);
       }
       this.onmessage?.(
           {...message, params: {...params, arguments: route.forward}}, extra);
@@ -86,8 +85,8 @@ export class RailTransport implements Transport {
       return message;
     }
     const listsTools = this.toolLists.delete(id);
-    const only = this.pageFilters.get(id);
-    this.pageFilters.delete(id);
+    const view = this.pageViews.get(id);
+    this.pageViews.delete(id);
     if (!result) {
       return message;
     }
@@ -99,7 +98,7 @@ export class RailTransport implements Transport {
     if (!content) {
       return message;
     }
-    const decorated = await this.tools.decorate({...result, content}, only);
+    const decorated = await this.tools.decorate({...result, content}, view);
     return {...message, result: {...decorated}};
   }
 }

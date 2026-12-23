@@ -32,6 +32,11 @@ declare module 'chrome-devtools-mcp/out/Default/gen/src/utils/logger.js' {
   export function saveLogsToFile(fileName: string): unknown;
 }
 
+declare module 'chrome-devtools-mcp/out/Default/gen/src/utils/url.js' {
+  export function isAllowedUrl(
+      url: string, options: {categoryExtensions?: unknown}): boolean;
+}
+
 declare module 'chrome-devtools-mcp/out/Default/gen/src/utils/errorHandling.js' {
   export function setupUnhandledRejectionHandler(onFatal: () => void): void;
 }

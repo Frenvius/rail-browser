@@ -22,6 +22,7 @@ extern const char kThemedTitlebarPref[];
 extern const char kTrailDepthPref[];
 extern const char kTabSleepMinutesPref[];
 extern const char kTabSleepExceptionsPref[];
+extern const char kMemoryLimitPref[];
 extern const char kTabArchiveHoursPref[];
 extern const char kProfileTabArchiveHoursPref[];
 
@@ -62,6 +63,10 @@ std::vector<std::string> GetTabSleepExceptions(PrefService* prefs);
 
 void SetTabSleepExceptions(PrefService* prefs,
                            const std::vector<std::string>& sites);
+
+int GetMemoryLimitGigabytes(PrefService* prefs);
+
+void SetMemoryLimitGigabytes(PrefService* prefs, int gigabytes);
 
 base::flat_map<std::string, int32_t> GetTabArchiveHours(PrefService* prefs);
 

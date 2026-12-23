@@ -13,11 +13,12 @@ import {StdioServerTransport} from 'chrome-devtools-mcp/out/Default/gen/src/thir
 import {logDisclaimers} from 'chrome-devtools-mcp/out/Default/gen/src/utils/disclaimers.js';
 import {setupUnhandledRejectionHandler} from 'chrome-devtools-mcp/out/Default/gen/src/utils/errorHandling.js';
 import {logger, saveLogsToFile} from 'chrome-devtools-mcp/out/Default/gen/src/utils/logger.js';
+import {isAllowedUrl} from 'chrome-devtools-mcp/out/Default/gen/src/utils/url.js';
 import {VERSION} from 'chrome-devtools-mcp/out/Default/gen/src/version.js';
 
 export type {ToolContent, ToolResult} from 'chrome-devtools-mcp/out/Default/gen/src/index.js';
-export type {CdpConnection, CdpTargetInfo, McpContext, McpPage} from 'chrome-devtools-mcp/out/Default/gen/src/McpContext.js';
-export {logger, McpServer, StdioServerTransport};
+export type {CdpConnection, CdpSession, CdpTargetInfo, McpContext, McpPage} from 'chrome-devtools-mcp/out/Default/gen/src/McpContext.js';
+export {isAllowedUrl, logger, McpServer, StdioServerTransport};
 
 export interface Upstream {
   server: McpServer;

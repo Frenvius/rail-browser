@@ -491,11 +491,16 @@ void RailSettingsUI::GetTabSleep(GetTabSleepCallback callback) {
   PrefService* prefs = PrefsFor(web_ui());
   std::move(callback).Run(rail::GetTabSleepMinutes(prefs),
                           rail::GetTabSleepExceptions(prefs),
-                          rail::GetTabArchiveHours(prefs));
+                          rail::GetTabArchiveHours(prefs),
+                          rail::GetMemoryLimitGigabytes(prefs));
 }
 
 void RailSettingsUI::SetTabSleepMinutes(int32_t minutes) {
   rail::SetTabSleepMinutes(PrefsFor(web_ui()), minutes);
+}
+
+void RailSettingsUI::SetMemoryLimit(int32_t gigabytes) {
+  rail::SetMemoryLimitGigabytes(PrefsFor(web_ui()), gigabytes);
 }
 
 void RailSettingsUI::SetTabSleepExceptions(
