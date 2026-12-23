@@ -3,11 +3,13 @@ import process from 'node:process';
 
 import {RailTools} from '~/tools';
 import {RailTransport} from '~/transport';
-import {logger, reportStart, startUpstream, StdioServerTransport} from '~/upstream';
+import {logger, prepareProcess, readConfig, reportStart, startUpstream, StdioServerTransport} from '~/upstream';
 
 const SHUTDOWN_TIMEOUT_MS = 5000;
 
-const upstream = await startUpstream();
+const config = readConfig();
+prepareProcess(config);
+const upstream = await startUpstream(config);
 
 let shuttingDown = false;
 

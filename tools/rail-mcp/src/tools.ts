@@ -106,6 +106,7 @@ function appendText(result: ToolResult, text: string): ToolResult {
 export class RailTools {
   private readonly sleepingIds = new SleepingIds();
   private readonly waking = new Map<string, Promise<McpPage>>();
+  private pagesListed = false;
 
   constructor(private readonly upstream: Upstream) {}
 
@@ -130,6 +131,11 @@ export class RailTools {
     if (name === SELECT_SPACE.name) {
       return {answer: await this.selectSpace(spaceQuery(space))};
     }
+    if (args.pageId !== undefined && !this.pagesListed) {
+      throw new Error(
+          'Page ids are only valid within one connection, and this one is ' +
+          'new. Call list_pages and use the ids it returns.');
+    }
     const sleeper = this.sleepingIds.keyOf(args.pageId);
     if (sleeper !== undefined) {
       return this.routeToSleeper(name, args, sleeper);
@@ -150,10 +156,12 @@ export class RailTools {
       result: ToolResult, {only, sleeping}: PageView = {sleeping: false}):
       Promise<ToolResult> {
     const listsSleeping = sleeping && !result.isError;
-    if (!listsSleeping &&
-        !result.content.some(item => item.text && hasPageRows(item.text))) {
+    const listsPages =
+        result.content.some(item => item.text && hasPageRows(item.text));
+    if (!listsSleeping && !listsPages) {
       return result;
     }
+    this.pagesListed = true;
     try {
       const map = await this.spaceMap();
       const labelled = this.labelPages(result, map, only);

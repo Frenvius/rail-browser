@@ -3,7 +3,7 @@ import 'chrome-devtools-mcp/out/Default/gen/src/utils/polyfill.js';
 import process from 'node:process';
 
 import {BrowserManager} from 'chrome-devtools-mcp/out/Default/gen/src/BrowserManager.js';
-import {ConfigParser, type ResolvedArgs} from 'chrome-devtools-mcp/out/Default/gen/src/config/ConfigParser.js';
+import {ConfigParser, type ResolvedArgs, type ServerConfig} from 'chrome-devtools-mcp/out/Default/gen/src/config/ConfigParser.js';
 import {mcpOptions} from 'chrome-devtools-mcp/out/Default/gen/src/config/mcp-options.js';
 import {McpServer} from 'chrome-devtools-mcp/out/Default/gen/src/index.js';
 import {McpContext} from 'chrome-devtools-mcp/out/Default/gen/src/McpContext.js';
@@ -42,17 +42,24 @@ function captureNextContext(): () => McpContext {
   };
 }
 
-export async function startUpstream(): Promise<Upstream> {
-  const config = new ConfigParser(VERSION).parseConfig();
-  const args = config.resolved;
-  const logFile = args.logFile ? saveLogsToFile(args.logFile) : undefined;
+let logFile: unknown;
+
+export function readConfig(): ServerConfig {
+  return new ConfigParser(VERSION).parseConfig();
+}
+
+export function prepareProcess({resolved}: ServerConfig) {
+  logFile = resolved.logFile ? saveLogsToFile(resolved.logFile) : undefined;
   setupUnhandledRejectionHandler(() => {
     process.exit(1);
   });
+}
+
+export async function startUpstream(config: ServerConfig): Promise<Upstream> {
   const browserManager = new BrowserManager(config, {logFile});
   const capturedContext = captureNextContext();
   const server = await McpServer.from(config, {browserManager});
-  return {server, context: capturedContext(), args};
+  return {server, context: capturedContext(), args: config.resolved};
 }
 
 export function reportStart(args: ResolvedArgs) {

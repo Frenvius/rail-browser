@@ -8,6 +8,8 @@
   },
   "scripts": {
     "start": "bun run src/main.ts",
+    "build": "bun build src/serve.ts --target=node --external 'chrome-devtools-mcp/*' --outdir dist",
+    "serve": "bun run build && node dist/serve.js",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

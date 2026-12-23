@@ -123,8 +123,19 @@ MCP client at it:
 }
 ```
 
-Sleeping tabs are not loaded, so they are not listed as pages until you open
-them in the browser.
+Each client configured that way starts a server process of its own. To let
+several agents share one process, run the HTTP server instead, which needs
+Node.js 24 or newer besides Bun:
+
+```
+bun run build
+node dist/serve.js --autoConnect --user-data-dir=PATH_TO_RAIL_USER_DATA
+```
+
+Then point every client at `http://127.0.0.1:7792/mcp`. `--httpPort` picks
+another port. Each client keeps its own connection and page ids.
+
+`list_pages` shows sleeping tabs apart. They stay asleep until a tool uses one.
 
 ## Privacy
 

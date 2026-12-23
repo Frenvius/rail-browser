@@ -2,5 +2,6 @@
 /.venv
 __pycache__/
 node_modules/
+/tools/rail-mcp/dist/
 /.gcs_entries
 *.log
