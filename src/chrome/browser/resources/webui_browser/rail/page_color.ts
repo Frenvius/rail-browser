@@ -3,6 +3,8 @@ import type {NodeId} from '/tab_strip_api/tab_strip_api_types.mojom-webui.js';
 import {browserProxyFactory} from '../browser.mojom-webui.js';
 import type {TabAdded, TabClosed, TabUpdated} from '../tab_strip/events.js';
 
+import type {SplitLayout} from './split_views.js';
+
 const THEMED_KEY = 'rail.titlebarThemed';
 const THEMED_ATTRIBUTE = 'titlebar-themed';
 const LIGHT_ATTRIBUTE = 'page-color-light';
@@ -130,12 +132,20 @@ class PageColorController {
   private activeTab_: NodeId = '';
   private shown_: PageColor|null|undefined = undefined;
   private empty_ = false;
+  private split_ = false;
 
   constructor(private readonly host_: HTMLElement) {}
 
   setEmpty(empty: boolean) {
     this.empty_ = empty;
     this.show_(this.colors_.get(this.activeTab_) ?? null);
+  }
+
+  setSplit(split: boolean) {
+    if (this.split_ !== split) {
+      this.split_ = split;
+      this.show_(this.colors_.get(this.activeTab_) ?? null);
+    }
   }
 
   onColorChanged(tab: NodeId, color: PageColor|null, animated: boolean|null) {
@@ -157,7 +167,7 @@ class PageColorController {
   }
 
   private show_(next: PageColor|null, animated?: boolean) {
-    const color = this.empty_ ? null : next;
+    const color = this.empty_ || this.split_ ? null : next;
     const previous = this.shown_;
     const unchanged = previous !== undefined && previous?.css === color?.css;
     if (unchanged && animated === undefined) {
@@ -210,6 +220,10 @@ export function initPageColor(host: HTMLElement) {
   tabstrip?.addEventListener(
       'tab-closed',
       e => controller.onTabClosed((e as CustomEvent<TabClosed>).detail));
+  tabstrip?.addEventListener(
+      'split-changed',
+      e => controller.setSplit(
+          !!(e as CustomEvent<{layout: SplitLayout | null}>).detail.layout));
   const emptyState = host.shadowRoot?.getElementById('emptyState');
   if (emptyState) {
     controller.setEmpty(!emptyState.hidden);

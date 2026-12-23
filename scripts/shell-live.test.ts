@@ -254,3 +254,31 @@ test.skipIf(!live)('a moved tab leaves its group and a moved group keeps it',
   expect(state.groupSpace).toBe(ids.target);
   expect(state.first.group).toBe('');
 }, 30000);
+
+type Panes = {active: string, visible: string[], layout: unknown};
+
+test.skipIf(!live)('a split shows both halves and closing one keeps the other',
+    async () => {
+  const PANES = `
+    const region = document.querySelector('webui-browser-app')
+        .shadowRoot.querySelector('#contentRegion');
+    return {
+      active: ts.openTabs.find(tab => tab.isActive)?.id ?? '',
+      visible: [...region.shadowRoot.querySelectorAll('cr-tab-webview')]
+          .filter(view => getComputedStyle(view).visibility === 'visible')
+          .map(view => view.tabId).sort(),
+      layout: ts.splits_.layoutFor(ts.activeTab_),
+    };`;
+  const first = await shell<string>(`return await ts.createTab_('${HOME}');`);
+  const second = await shell<string>(`return await ts.createTab_('${AWAY}');`);
+  await until<Panes>(PANES, s => s.active === second);
+
+  await shell(`ts.runTabCommand('split', ts.targetFor('${first}'));`);
+  let state = await until<Panes>(PANES, s => s.visible.length === 2);
+  expect(state.visible).toEqual([first, second].sort());
+  expect(state.layout).toEqual({left: second, right: first, ratio: 0.5});
+
+  await shell(`ts.closeTarget_('${first}');`);
+  state = await until<Panes>(PANES, s => s.visible.length === 1 && !s.layout);
+  expect(state).toEqual({active: second, visible: [second], layout: null});
+}, 30000);

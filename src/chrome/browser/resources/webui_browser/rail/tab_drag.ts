@@ -6,6 +6,7 @@ import type {TabElement} from '../tab_strip/tab.js';
 import type {TabDragHost} from '../tab_strip/tab_drag_host.js';
 
 import {containsPoint, FavoriteDropPreview} from './favorites.js';
+import type {SplitSide} from './split_views.js';
 
 export function nativeTabMoves(root: Container, order: string[]):
     Array<{id: string, position: Position}> {
@@ -115,6 +116,9 @@ export interface RailDragHost extends Omit<
   captureDragState(): () => void;
   setTabFolder(tabId: string, folderId: string): void;
   handOffDrag(drag: DragHandOff): void;
+  hoverSplit(tabId: string, x: number, y: number): SplitSide|'';
+  clearSplitHover(): void;
+  dropInSplit(tabId: string, side: SplitSide): void;
   syncTabOrder(): void;
 }
 
@@ -226,9 +230,13 @@ export class TabDrag {
     const strip = root.querySelector('#tabstrip');
     if (this.hoveredDot_ || !strip || !containsPoint(strip.getBoundingClientRect(), x, y)) {
       this.favorites_.clear();
+      if (!this.isGroup_ && !this.hoveredDot_) {
+        this.host_.hoverSplit(this.originId_, x, y);
+      }
       this.hoverFolder_(x, y);
       return;
     }
+    this.host_.clearSplitHover();
     if (!this.isGroup_ && this.favorites_.hover(root, {x, y}, this.element_())) {
       this.hoveredFolder_?.classList.remove('droptarget');
       this.hoveredFolder_ = null;
@@ -249,11 +257,16 @@ export class TabDrag {
     if (!this.dragging_) {
       return;
     }
+    let splitSide: SplitSide|'' = '';
     if (point && inside) {
       this.onDragMoved(point.x, point.y);
       const strip = this.host_.shadowRoot?.querySelector('#tabstrip');
       inside = !!strip && containsPoint(strip.getBoundingClientRect(), point.x, point.y);
+      if (!inside && !this.isGroup_) {
+        splitSide = this.host_.hoverSplit(this.originId_, point.x, point.y);
+      }
     }
+    const originId = this.originId_;
     const index = this.favorites_.index;
     const favoriteOrigin = this.favoriteOrigin_;
     const spaceId = this.hoveredDot_?.dataset['id'];
@@ -265,6 +278,9 @@ export class TabDrag {
 
     if (!inside) {
       revert?.();
+      if (splitSide) {
+        this.host_.dropInSplit(originId, splitSide);
+      }
     } else if (spaceId) {
       this.host_.moveTabToSpace(tabId, spaceId);
     } else if (index >= 0) {
@@ -343,6 +359,7 @@ export class TabDrag {
 
   private clearDragUi_() {
     this.favorites_.clear();
+    this.host_.clearSplitHover();
     this.host_.shadowRoot?.querySelector('#tabstrip')?.classList.remove('favorite-drag');
     cancelAnimationFrame(this.layoutFrame_);
     this.layoutFrame_ = 0;

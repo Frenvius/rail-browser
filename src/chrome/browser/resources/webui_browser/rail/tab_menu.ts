@@ -15,14 +15,15 @@ export interface TabMenuTarget {
   muted: boolean;
   hasOthers: boolean;
   hasRight: boolean;
+  split: boolean;
   count: number;
 }
 
 export type TabCommand = 'add-to-folder'|'close'|'close-others'|'close-right'|
-    'copy-link'|'duplicate'|'favorite'|'move-to-space'|'move-to-window'|'mute'|
+    'close-split'|'copy-link'|'duplicate'|'favorite'|'move-to-space'|'move-to-window'|'mute'|
     'mini-window'|'new-folder'|'new-tab-below'|'new-window'|'pin'|'reload'|
     'remove-from-folder'|'rename'|'replace-pinned-url'|'reset-name'|
-    'route-to-space'|'sleep'|'unpin';
+    'route-to-space'|'sleep'|'split'|'swap-split'|'unpin';
 
 export type FolderCommand = 'delete-folder'|'new-subfolder'|'rename-folder';
 
@@ -48,6 +49,7 @@ export interface TabMenuContext {
   activeSpace: string;
   windows: WindowRow[];
   folders: Folder[];
+  splitLabel: string;
 }
 
 export function isWebUrl(url: string): boolean {
@@ -59,7 +61,7 @@ function noun(target: TabMenuTarget): string {
 }
 
 function buildItems(context: TabMenuContext): NativeMenuItem[] {
-  const {target, spaces, activeSpace, windows, folders} = context;
+  const {target, spaces, activeSpace, windows, folders, splitLabel} = context;
   const single = target.count <= 1;
   const filing = target.pinned && !target.favorite;
   const available = folders.filter(folder => folder.id !== target.folder);
@@ -110,6 +112,14 @@ function buildItems(context: TabMenuContext): NativeMenuItem[] {
         {command: 'reset-name', label: 'Reset Tab Name'},
     {command: 'duplicate', label: 'Duplicate'},
     !target.dormant && {command: 'sleep', label: `Sleep ${noun(target)}`},
+    single && !!splitLabel && {command: 'split', label: splitLabel},
+    single && target.split &&
+        {command: 'swap-split', label: 'Swap Split Sides'},
+    single && target.split && {
+      command: 'close-split',
+      label: 'Close Split View',
+      accelerator: 'Ctrl+Alt+S',
+    },
     destinations.length > 0 &&
         {command: 'move-to', label: 'Move to', children: destinations},
     single && isWebUrl(target.url) &&

@@ -94,6 +94,7 @@ function openWindow(
     SystemBackdropMaterial: {kAcrylic: 0, kMica: 1, kMicaAlt: 2},
     INCOGNITO: false,
     MINI: false,
+    isWindows: true,
     TabNetworkState: {},
     WINDOW_ID: sidebar.WINDOW_ID,
     isEarlierRun: sidebar.isEarlierRun,

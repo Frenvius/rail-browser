@@ -121,6 +121,30 @@ const commands: Command[] = [
     run: onActiveTab('mini-window'),
   },
   {
+    id: 'split-tab',
+    label: 'New Tab in Split View',
+    hint: 'Ctrl+Alt+S',
+    keywords: 'side by side screen divide pane',
+    enabled: tab => tab !== null && !tab.split,
+    run: onActiveTab('split'),
+  },
+  {
+    id: 'swap-split',
+    label: 'Swap Split Sides',
+    hint: '',
+    keywords: 'side by side screen pane flip',
+    enabled: tab => tab?.split === true,
+    run: onActiveTab('swap-split'),
+  },
+  {
+    id: 'close-split',
+    label: 'Close Split View',
+    hint: 'Ctrl+Alt+S',
+    keywords: 'side by side screen unsplit single pane',
+    enabled: tab => tab?.split === true,
+    run: onActiveTab('close-split'),
+  },
+  {
     id: 'adopt-mini-window',
     label: 'Move Tab Back to Rail',
     hint: 'Ctrl+O',
@@ -330,6 +354,7 @@ export function matchCommands(
 const SELECT_TAB = 'select-tab:';
 const SELECT_SPACE = 'select-space:';
 const TOGGLE_PIN = 'toggle-pin';
+const TOGGLE_SPLIT = 'toggle-split';
 
 function ordinal(id: string, prefix: string): number {
   const which = id.slice(prefix.length);
@@ -349,6 +374,13 @@ export function runCommand(id: string, host: CommandBarHost) {
     const target = host.activeTab();
     if (target) {
       host.runTabCommand(target.pinned ? 'unpin' : 'pin', target);
+    }
+    return;
+  }
+  if (id === TOGGLE_SPLIT) {
+    const target = host.activeTab();
+    if (target) {
+      host.runTabCommand(target.split ? 'close-split' : 'split', target);
     }
     return;
   }

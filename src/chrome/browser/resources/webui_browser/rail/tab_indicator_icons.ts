@@ -1,6 +1,7 @@
 import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
 import type {TemplateResult} from '//resources/lit/v3_0/lit.rollup.js';
 
+import type {SplitSide} from './split_views.js';
 import type {AlertBadge, AlertKind} from './tab_alerts.js';
 
 const ALERT_ICONS: Record<AlertKind, TemplateResult> = {
@@ -45,6 +46,15 @@ const AUDIO_MUTED = html`<svg viewBox="0 0 24 24" aria-hidden="true">
 
 export function alertIcon(badge: AlertBadge|null) {
   return badge ? ALERT_ICONS[badge.kind] : nothing;
+}
+
+export function splitIcon(side: SplitSide|'') {
+  return side ? html`<svg viewBox="0 0 24 24" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2.5"></rect>
+      <path d="M12 5v14"></path>
+      <rect class="fill" x="${side === 'left' ? 5 : 14}" y="7" width="5"
+          height="10" rx="1"></rect>
+    </svg>` : nothing;
 }
 
 export function audioIcon(muted: boolean) {

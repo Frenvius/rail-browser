@@ -9,6 +9,7 @@ struct CommandContext {
   bool named;
   bool has_others;
   bool has_right;
+  bool split;
   string space_color;
   bool profile_changed;
   array<tabs_api.mojom.NodeId> profile_tabs;

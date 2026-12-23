@@ -70,10 +70,18 @@ export interface StoredSpace {
   tabs: Array<StoredTab|string>;
 }
 
+export interface StoredSplit {
+  id: string;
+  left: string;
+  right: string;
+  ratio: number;
+}
+
 export interface SidebarState {
   activeSpace: string;
   material?: number;
   spaces: StoredSpace[];
+  splits?: StoredSplit[];
   favoritesByProfile?: Record<string, StoredPin[]>;
   favoritesHintDismissedByProfile?: Record<string, boolean>;
   favorites?: StoredPin[];

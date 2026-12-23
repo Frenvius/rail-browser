@@ -43,6 +43,7 @@ const earlierOwnerOf = loadSidebarState('earlierOwnerOf');
 const Spaces = load('spaces', 'Spaces');
 const PinnedTabs = load('pinned_tabs', 'PinnedTabs');
 const ReopenHistory = load('pinned_tabs', 'ReopenHistory');
+const SplitViews = load('split_views', 'SplitViews');
 const nativeTabMoves = load('tab_drag', 'nativeTabMoves');
 const favoriteSlot = load('favorites', 'favoriteSlot');
 const TabDrag = load('tab_drag', 'TabDrag', false, {
@@ -161,6 +162,7 @@ test('a cancelled drag reverts the crossing', () => {
     shadowRoot: {querySelector: () => null},
     setTabStripNoDrag: () => {},
     setDragInProgressForDrag: () => {},
+    clearSplitHover: () => {},
     dragElementFor: () => null,
     syncTabOrder: () => synced++,
     requestUpdate: () => {},
@@ -1593,7 +1595,12 @@ const TabStripElement = new Function('CrLitElement', 'customElements',
         import.meta.url))}\nreturn TabStripElement;`)(
     class {}, {define: () => {}}, {getInstance: () => proxy}, false, false);
 
-const stripWith = (spaces: any, live: string[], active: string) => {
+const splitsOver = (rows: any[]) => new SplitViews(
+    (id: string) => rows.find(row => id && (row.key === id || row.tabId === id)),
+    () => {});
+
+const stripWith = (spaces: any, live: string[], active: string,
+    splits: any = splitsOver([])) => {
   const Folders = load('folders', 'Folders');
   const log: string[] = [];
   proxy.handler = {
@@ -1605,6 +1612,7 @@ const stripWith = (spaces: any, live: string[], active: string) => {
         spaces_: spaces,
         pinnedTabs_: new PinnedTabs(() => {}),
         tidyGroups_: new Folders(() => {}),
+        splits_: splits,
         nativeGroups_: {release: () => ''},
         reopenHistory_: new ReopenHistory(),
         items_: live.map(id => ({type: 'tab', id, tabData: tab(id)})),
@@ -1803,4 +1811,92 @@ test('a sleeping row keeps its name when pinned and shows it', () => {
   expect(dormantTabData(entry).title).toBe('Mail');
   pins.setName(entry.key, '');
   expect(dormantTabData(entry).title).toBe('Inbox');
+});
+
+const splitRow = (key: string, tabId = `tab-${key}`, more = {}) =>
+    ({key, tabId, space: 's', shared: false, stored: true, ...more});
+
+test('closing one half of a split hands focus to the other half', () => {
+  const spaces = spacesWith(['a', 'b', 'c']);
+  const splits = splitsOver(['a', 'b', 'c'].map(id => splitRow(id, id)));
+  splits.pair('a', 'c');
+  const {strip, log} = stripWith(spaces, ['a', 'b', 'c'], 'a', splits);
+  strip.closeTabs_(['a']);
+  expect(log).toEqual(['activate:c', 'close:a']);
+});
+
+test('a tab belongs to one split at a time', () => {
+  const splits = splitsOver(['a', 'b', 'c'].map(key => splitRow(key)));
+  expect(splits.pair('a', 'a')).toBe(false);
+  expect(splits.pair('a', 'gone')).toBe(false);
+  splits.pair('a', 'b');
+  splits.pair('a', 'c');
+  expect(splits.livePairs()).toEqual([{left: 'tab-a', right: 'tab-c'}]);
+  expect(splits.sideOf('b')).toBe('');
+});
+
+test('swapping the sides of a split keeps the width of each page', () => {
+  const splits = splitsOver([splitRow('a'), splitRow('b')]);
+  splits.pair('a', 'b');
+  splits.setRatio('a', 0.75);
+  splits.swap('b');
+  expect(splits.layoutFor('tab-a'))
+      .toEqual({left: 'tab-b', right: 'tab-a', ratio: 0.25});
+  splits.setRatio('a', 7);
+  expect(splits.layoutFor('tab-a').ratio).toBe(0.8);
+});
+
+test('a split follows a tab that is pinned or moved to another profile', () => {
+  const rows = [splitRow('a'), splitRow('b')];
+  const splits = splitsOver(rows);
+  splits.pair('a', 'b');
+  rows[0]!.key = 'pin';
+  splits.reconcile();
+  rows[0]!.tabId = 'tab-new';
+  splits.reconcile();
+  expect(splits.layoutFor('tab-b').left).toBe('tab-new');
+  expect(splits.stored()[0]).toMatchObject({left: 'pin', right: 'b'});
+});
+
+test('a split ends when its halves land in different spaces', () => {
+  const rows = [splitRow('a'), splitRow('b'), splitRow('f', '', {shared: true})];
+  const splits = splitsOver(rows);
+  splits.pair('a', 'b');
+  rows[1]!.space = 'other';
+  splits.reconcile();
+  expect(splits.layoutFor('tab-a')).toBeNull();
+  rows[2]!.space = 'fav:';
+  splits.pair('a', 'f');
+  splits.reconcile();
+  expect(splits.partnerOf('a')).toMatchObject({key: 'f'});
+});
+
+test('a split survives a restart and waits for both tabs', () => {
+  const before = splitsOver([splitRow('a'), splitRow('b')]);
+  before.pair('a', 'b');
+  before.setRatio('a', 0.3);
+  const rows = [splitRow('a'), splitRow('b', '')];
+  const after = splitsOver(rows);
+  after.restore(JSON.parse(JSON.stringify(before.stored())));
+  after.reconcile();
+  expect(after.layoutFor('tab-a')).toBeNull();
+  expect(after.partnerOf('tab-a')).toEqual({key: 'b', tabId: ''});
+  rows[1]!.tabId = 'tab-woken';
+  after.reconcile();
+  expect(after.layoutFor('tab-a'))
+      .toEqual({left: 'tab-a', right: 'tab-woken', ratio: 0.3});
+});
+
+test('a split holding a new tab page stays local until it navigates', () => {
+  const rows = [splitRow('a'), splitRow('n', 'tab-n', {stored: false})];
+  const splits = splitsOver(rows);
+  splits.pair('a', 'n');
+  expect(splits.stored()).toEqual([]);
+  splits.restore([]);
+  splits.reconcile();
+  expect(splits.layoutFor('tab-a')).not.toBeNull();
+  rows[1]!.stored = true;
+  expect(splits.stored()).toHaveLength(1);
+  splits.restore([]);
+  expect(splits.layoutFor('tab-a')).toBeNull();
 });

@@ -22,3 +22,86 @@ cr-tab-webview.active.docked.hiddenByDevtools {
 :host([hidden]) cr-tab-webview.active {
   visibility: hidden;
 }
+
+:host([split]:not([solo])) cr-tab-webview[data-side],
+:host([split]:not([solo])) cr-webview[data-side='left'],
+:host([split]:not([solo])) cr-webview[data-side='right'] {
+  --rail-split-divide: calc(var(--rail-split-ratio, .5) * 100%);
+
+  border-radius: 8px;
+  bottom: 0;
+  height: 100%;
+  overflow: hidden;
+  position: absolute;
+  top: 0;
+}
+
+:host([split]:not([solo])) cr-tab-webview[data-side] {
+  background: var(--rail-surface);
+  box-shadow: var(--rail-content-shadow);
+  visibility: visible;
+}
+
+:host([split]:not([solo])) cr-tab-webview.active[data-side] {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--rail-accent) 70%, transparent);
+}
+
+:host([split]:not([solo])) [data-side='left'] {
+  left: 0;
+  right: auto;
+  width: calc(var(--rail-split-divide) - 3px);
+}
+
+:host([split]:not([solo])) [data-side='right'] {
+  left: calc(var(--rail-split-divide) + 3px);
+  right: auto;
+  width: calc(100% - var(--rail-split-divide) - 3px);
+}
+
+:host([split]:not([solo])) cr-tab-webview.active.docked[data-side].hiddenByDevtools,
+:host([split][hidden]:not([solo])) cr-tab-webview[data-side] {
+  visibility: hidden;
+}
+
+:host([split-resizing]) cr-tab-webview,
+:host([split-resizing]) cr-webview {
+  pointer-events: none;
+}
+
+#splitDivider {
+  app-region: no-drag;
+  -webkit-app-region: no-drag;
+  bottom: 0;
+  cursor: ew-resize;
+  display: none;
+  left: calc(var(--rail-split-ratio, .5) * 100% - 3px);
+  outline: none;
+  position: absolute;
+  top: 0;
+  touch-action: none;
+  width: 6px;
+  z-index: 2;
+}
+
+:host([split]:not([solo], [hidden])) #splitDivider {
+  display: block;
+}
+
+#splitDivider::after {
+  background: var(--rail-text-dim);
+  border-radius: 2px;
+  content: '';
+  height: 32px;
+  left: 2px;
+  opacity: 0;
+  position: absolute;
+  top: calc(50% - 16px);
+  transition: opacity 120ms ease;
+  width: 2px;
+}
+
+#splitDivider:hover::after,
+#splitDivider:focus-visible::after,
+:host([split-resizing]) #splitDivider::after {
+  opacity: 1;
+}

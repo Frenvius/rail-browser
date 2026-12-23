@@ -3,11 +3,12 @@ import type {Rect} from 'chrome://resources/mojo/ui/gfx/geometry/mojom/geometry.
 import type {TabWebviewElement} from '../webview.js';
 import {WebviewElement} from '../webview.js';
 
+import type {SplitPanes} from './split_panes.js';
+
 export interface DockedDevToolsHost {
   shadowRoot: ShadowRoot|null;
   activeWebview?: TabWebviewElement;
-  offsetWidth: number;
-  offsetHeight: number;
+  splitPanes: SplitPanes;
 }
 
 export class DockedDevTools {
@@ -16,6 +17,8 @@ export class DockedDevTools {
   private guestId: string = '';
   private inspected?: TabWebviewElement;
   private boundsKey: string = '';
+  private bounds?: Rect;
+  private hideInspected: boolean = false;
   private resizeReleaseTimer: number = 0;
 
   constructor(host: DockedDevToolsHost) {
@@ -47,10 +50,18 @@ export class DockedDevTools {
     }
   }
 
+  relayout() {
+    if (this.bounds && this.inspected &&
+        this.inspected === this.host.activeWebview) {
+      this.layOutInspectedContents(this.bounds, this.hideInspected);
+    }
+  }
+
   close() {
     window.clearTimeout(this.resizeReleaseTimer);
     this.resizeReleaseTimer = 0;
     this.boundsKey = '';
+    this.bounds = undefined;
     if (this.webview) {
       this.webview.remove();
       this.webview = undefined;
@@ -95,19 +106,23 @@ export class DockedDevTools {
       this.release(this.inspected);
     }
     this.inspected = webview;
+    this.bounds = bounds;
+    this.hideInspected = hideInspected;
+    if (this.webview) {
+      this.webview.dataset['side'] = this.host.splitPanes.sideOf(webview);
+    }
     webview.classList.add('docked');
     webview.classList.toggle('hiddenByDevtools', hideInspected);
 
-    const width = this.host.offsetWidth;
-    const height = this.host.offsetHeight;
+    const {x, width, height} = this.host.splitPanes.boundsOf(webview);
     if (bounds.width <= 0 && bounds.height <= 0 && !hideInspected) {
-      webview.style.left = '0';
+      webview.style.left = `${x}px`;
       webview.style.top = '0';
-      webview.style.width = '100%';
+      webview.style.width = `${width}px`;
       webview.style.height = '100%';
       return;
     }
-    webview.style.left = `${Math.min(bounds.x, width)}px`;
+    webview.style.left = `${x + Math.min(bounds.x, width)}px`;
     webview.style.top = `${Math.min(bounds.y, height)}px`;
     webview.style.width = `${Math.min(bounds.width, width)}px`;
     webview.style.height = `${Math.min(bounds.height, height)}px`;

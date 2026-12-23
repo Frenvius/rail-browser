@@ -47,6 +47,7 @@ constexpr Binding kBindings[] = {
     {ui::VKEY_LEFT, kSpaceModifier, "previous-space"},
     {ui::VKEY_N, kNewSpaceModifier, "new-space"},
     {ui::VKEY_S, kSidebarModifier, "toggle-sidebar"},
+    {ui::VKEY_S, kSpaceModifier, "toggle-split"},
     {ui::VKEY_J, kDownloadsModifier, "show-downloads"},
     {ui::VKEY_OEM_COMMA, kPrimaryModifier, "settings"},
     {ui::VKEY_D, kPrimaryModifier, "toggle-pin"},

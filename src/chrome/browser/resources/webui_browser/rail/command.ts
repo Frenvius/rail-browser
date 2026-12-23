@@ -87,6 +87,7 @@ export class RailCommandElement extends CrLitElement {
       muted: false,
       hasOthers: context.hasOthers,
       hasRight: context.hasRight,
+      split: context.split,
       count: 1,
     } : null;
 

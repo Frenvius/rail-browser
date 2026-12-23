@@ -1012,6 +1012,45 @@ content-region[showing-side-panel] ~ #sidePanelResizer {
   }
 }
 
+:host([split-view]) content-region,
+:host([titlebar-themed][split-view]:not([library-wide])) content-region {
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: none;
+  overflow: visible;
+}
+
+:host([titlebar-themed][split-view]) .titlebarDiv::before {
+  opacity: 0;
+}
+
+#splitDrop {
+  background: var(--rail-accent-soft);
+  border: 2px solid var(--rail-accent);
+  border-radius: 8px;
+  bottom: anchor(bottom);
+  box-sizing: border-box;
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  position-anchor: --rail-content-region;
+  top: anchor(top);
+  z-index: 5;
+}
+
+#splitDrop[data-side='left'] {
+  display: block;
+  left: anchor(left);
+  right: calc(anchor(center) + 3px);
+}
+
+#splitDrop[data-side='right'] {
+  display: block;
+  left: calc(anchor(center) + 3px);
+  right: anchor(right);
+}
+
 #dragBlocker {
   app-region: no-drag;
   -webkit-app-region: no-drag;
